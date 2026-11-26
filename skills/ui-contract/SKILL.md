@@ -43,7 +43,7 @@ Before running `/to-tickets`, declare the dependency edges that vertical slicing
 
 ## Output Format
 
-Write the contract to `docs/ui-contract.md` (or the project's docs directory) using this structure:
+Maintain `docs/ui-contract.md` (or the project's docs directory) as a **living UI baseline**—use **repo-relative paths** for all prototype references. When new screens or features are added in later batches, update `docs/ui-contract.md` **incrementally** (add/revise only the affected primitives, shell elements, and screen parity sections) rather than rewriting already-shipped screens. Use this structure:
 
 ```markdown
 # UI & Integration Contract
@@ -71,4 +71,4 @@ Write the contract to `docs/ui-contract.md` (or the project's docs directory) us
 ```
 
 ## Handoff to `/to-tickets` & Execution
-After writing the contract, pass it directly into `/to-tickets` so every generated ticket inherits the primitive inventory, shell ownership, screen parity notes, and blocking edges. Require `/to-tickets` to include a `References` section on **every** ticket (including foundation, modal, cross-cutting, and E2E verification tickets—not only 1-to-1 page tickets) pointing to the exact governing prototype files (screenshots/HTML/mockups), `docs/ui-contract.md`, `docs/spec.md`, and relevant ADRs/glossary. During implementation, forward this skill (`--skill ui-contract`) alongside UI guidance skills to workers building or reviewing UI tickets.
+After writing or updating the contract, pass it directly into `/to-tickets` so every generated ticket inherits the primitive inventory, shell ownership, screen parity notes, and blocking edges. Require `/to-tickets` to include a `References` section on **every** ticket (including foundation, modal, cross-cutting, and E2E verification tickets—not only 1-to-1 page tickets) pointing to the exact **repo-relative** prototype files (screenshots/HTML/mockups), `docs/ui-contract.md`, the Parent Spec Issue (or local feature spec), and relevant ADRs/glossary. During implementation, forward this skill (`--skill ui-contract`) alongside UI guidance skills to workers building or reviewing UI tickets.

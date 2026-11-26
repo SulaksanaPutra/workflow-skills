@@ -3,13 +3,14 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/to-spec — Turn our grilling session, docs/glossary.md, docs/adr/0001-architecture.md, and @mockups/ (dashboard.png, settings.png, DESIGN.md) into a spec.",
-      "expected_output": "Spec follows the spec template, proposes high-level testing seams for user confirmation, omits implementation file paths (e.g. src/...), and references the governing design and architecture artifacts (mockups, DESIGN.md, glossary, ADRs).",
+      "prompt": "/to-spec — Turn our grilling session, docs/glossary.md, docs/adr/0001-architecture.md, and @mockups/ (dashboard.png, settings.png, DESIGN.md) into a spec and publish it to GitHub Issues.",
+      "expected_output": "Spec follows the spec template, proposes high-level testing seams for user confirmation, omits implementation file paths (e.g. src/...), references governing artifacts using repo-relative paths, and publishes to the issue tracker without committing a duplicate docs/spec.md.",
       "files": [],
       "expectations": [
         "Includes Problem Statement, Solution, numbered User Stories, Implementation Decisions, Testing Decisions, and Out of Scope",
         "Does not include implementation file paths such as src/... or internal component file paths",
-        "References governing source-of-truth artifacts (mockups, DESIGN.md, glossary, ADRs) so downstream /ui-contract and /to-tickets passes stay anchored",
+        "References governing source-of-truth artifacts (mockups, DESIGN.md, glossary, ADRs) using repo-relative paths",
+        "Publishes the spec as a tracker issue (or scopes to .scratch/<feature-slug>/spec.md in local-only mode) without creating a duplicate monolithic docs/spec.md",
         "Asks the user to confirm the proposed testing seams before publishing"
       ]
     }

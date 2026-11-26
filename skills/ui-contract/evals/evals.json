@@ -3,15 +3,26 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/ui-contract — Create docs/ui-contract.md from docs/spec.md and @mockups/ (dashboard.png, dashboard.html, create-modal.html, settings.png, DESIGN.md).",
-      "expected_output": "Produces docs/ui-contract.md with visual source precedence, shared UI primitive inventory, shell ownership & responsive rules, screen/modal parity checklists, and cross-cutting ticket rules requiring References on every ticket.",
+      "prompt": "/ui-contract — Create docs/ui-contract.md from Parent Spec Issue #22 and @mockups/ (dashboard.png, dashboard.html, create-modal.html, settings.png, DESIGN.md).",
+      "expected_output": "Produces docs/ui-contract.md with repo-relative prototype paths, visual source precedence, shared UI primitive inventory, shell ownership & responsive rules, screen/modal parity checklists, and cross-cutting ticket rules referencing the Parent Spec Issue.",
       "files": [],
       "expectations": [
         "Resolves any contradiction between DESIGN.md and HTML/PNG mockups explicitly",
+        "Uses repo-relative paths for all prototype references (never machine-specific absolute paths)",
         "Defines a shared UI primitive inventory (Dialog, Select, Switch, Tabs, Button, Input, Card, Toast, etc.) for the foundation ticket",
         "Assigns every shell element either Wired (with owner ticket and state source) or Omit",
         "Includes screen and modal parity checklists covering layout, widgets, and intentional omissions",
-        "Enforces cross-cutting blocking edges and requires References on all tickets including modal, cross-cutting, and E2E tickets"
+        "Enforces cross-cutting blocking edges and requires References on all tickets pointing to docs/ui-contract.md, the Parent Spec Issue, ADRs/glossary, and exact prototype paths"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/ui-contract — We added 1 new screen mockup (mockups/reports.png, mockups/reports.html) for Parent Spec Issue #31. Update docs/ui-contract.md.",
+      "expected_output": "Incrementally updates docs/ui-contract.md to add the new Reports screen parity checklist and any new primitives/shell links without rewriting or deleting existing screens.",
+      "files": [],
+      "expectations": [
+        "Preserves existing screen parity checklists and primitives in docs/ui-contract.md",
+        "Adds only the incremental delta for the new Reports screen and any newly needed primitives or shell entries"
       ]
     }
   ]

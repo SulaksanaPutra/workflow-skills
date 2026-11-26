@@ -16,7 +16,9 @@ The issue tracker and triage label vocabulary should have been provided to you. 
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below, then publish it to the project issue tracker. Apply the `ready-for-agent` triage label - no need for additional triage.
+3. Write the spec using the template below, scoped to the **current feature, epic, or design batch** (do not bloat one monolithic `docs/spec.md` across future releases).
+   - **Real issue tracker (GitHub, Linear, …):** Publish the spec as an issue on the tracker and apply the `ready-for-agent` triage label (no additional triage needed). The tracker issue **is** the spec—do **not** commit a duplicate `docs/spec.md` file in the repository.
+   - **Local-only tracker:** Write the spec to `.scratch/<feature-slug>/spec.md` so it remains cleanly scoped to that feature batch.
 
 <spec-template>
 
@@ -56,7 +58,7 @@ Do NOT include specific **implementation** file paths or code snippets (e.g., `s
 
 Exception:
 - If a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
-- If the project has **source-of-truth design or architecture artifacts** (such as visual prototypes/screenshots/HTML mockups, `DESIGN.md`, a UI contract, domain glossary, or ADRs), reference those governing artifact paths so downstream `/ui-contract` and `/to-tickets` passes stay anchored to them.
+- If the project has **source-of-truth design or architecture artifacts** (such as visual prototypes/screenshots/HTML mockups, `DESIGN.md`, a UI contract, domain glossary, or ADRs), reference those governing artifacts using **repo-relative paths** (never machine-specific absolute paths) so downstream `/ui-contract` and `/to-tickets` passes stay anchored to them.
 
 ## Testing Decisions
 

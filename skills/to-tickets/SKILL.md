@@ -82,8 +82,8 @@ Do NOT close or modify any parent issue.
 - [ ] Acceptance criterion 2
 
 **References:** *(Include whenever visual prototypes, a UI contract, spec, glossary, or ADRs exist)*
-- Governing visual prototype(s) for this slice (exact screenshot/HTML/mockup paths, including modals, cross-cutting flows, and E2E targets—not only 1-to-1 page tickets)
-- UI contract, spec, domain glossary, and relevant ADRs
+- Governing visual prototype(s) for this slice (exact repo-relative screenshot/HTML/mockup paths, including modals, cross-cutting flows, and E2E targets—not only 1-to-1 page tickets)
+- UI contract (`docs/ui-contract.md`), feature spec (`.scratch/<feature-slug>/spec.md` or Parent Spec Issue), domain glossary, and relevant ADRs
 
 </local-ticket-template>
 
@@ -109,9 +109,9 @@ The end-to-end behaviour this ticket makes work, from the user's perspective, no
 ## References
 
 *(Include whenever visual prototypes, a UI contract, spec, glossary, or ADRs exist so a fresh worker knows the exact source of truth before coding.)*
-- Governing visual prototype(s) for this slice (exact screenshot/HTML/mockup paths, including modals, cross-cutting flows, and E2E targets)
-- UI contract, spec, domain glossary, and relevant ADRs
+- Governing visual prototype(s) for this slice (exact repo-relative screenshot/HTML/mockup paths, including modals, cross-cutting flows, and E2E targets)
+- UI contract (`docs/ui-contract.md`), Parent Spec Issue (`#...`, when applicable), domain glossary, and relevant ADRs
 
 </issue-template>
 
-In either form, avoid specific **implementation** file paths (e.g., `src/...`) or code snippets: they go stale fast. **Do** include **source-of-truth design and architecture paths** (visual prototypes/screenshots/HTML mockups, UI contract, spec, glossary, ADRs) consistently across every relevant ticket so fresh workers do not drift from the product expectation. Exception for code: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
+In either form, avoid specific **implementation** file paths (e.g., `src/...`) or code snippets: they go stale fast. **Do** include **repo-relative source-of-truth design and architecture paths** (visual prototypes/screenshots/HTML mockups, `docs/ui-contract.md`, glossary, ADRs) and the Parent Spec Issue link consistently across every relevant ticket so fresh workers do not drift from the product expectation. Exception for code: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
