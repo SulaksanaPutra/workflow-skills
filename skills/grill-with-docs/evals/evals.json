@@ -1,0 +1,26 @@
+{
+  "skill_name": "grill-with-docs",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/grill-with-docs @mockups/ — We have 3 screen mockups (dashboard.png, items.png, create-item-modal.html) and DESIGN.md for a team inventory tracker. Grill me so we can lock down the architecture.",
+      "expected_output": "Agent treats the provided mockups as the governing UI/UX product expectation, focuses questions on backend data flows, state transitions, invariants, and scope boundaries behind the existing controls, and does not propose unsolicited UX redesigns.",
+      "files": [],
+      "expectations": [
+        "Questions focus on backend data flows, state transitions, domain invariants, or practical scope boundaries behind the mockup controls",
+        "Does not invent new UX screens or redesign existing mockup layouts without being asked",
+        "Proposes or documents domain glossary terms and ADRs grounded in the mockup flows"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/grill-with-docs @design/ — Here is DESIGN.md (dark marketing theme) and dashboard.png (light SaaS table layout). Let's align on the design before writing the spec.",
+      "expected_output": "Agent detects and flags the contradiction between DESIGN.md and dashboard.png and asks the user which source governs tokens vs. layout.",
+      "files": [],
+      "expectations": [
+        "Explicitly flags the visual contradiction between DESIGN.md and dashboard.png",
+        "Asks the user which source governs before assuming or inventing a hybrid UI"
+      ]
+    }
+  ]
+}

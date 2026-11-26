@@ -1,0 +1,18 @@
+{
+  "skill_name": "ui-contract",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/ui-contract — Create docs/ui-contract.md from docs/spec.md and @mockups/ (dashboard.png, dashboard.html, create-modal.html, settings.png, DESIGN.md).",
+      "expected_output": "Produces docs/ui-contract.md with visual source precedence, shared UI primitive inventory, shell ownership & responsive rules, screen/modal parity checklists, and cross-cutting ticket rules requiring References on every ticket.",
+      "files": [],
+      "expectations": [
+        "Resolves any contradiction between DESIGN.md and HTML/PNG mockups explicitly",
+        "Defines a shared UI primitive inventory (Dialog, Select, Switch, Tabs, Button, Input, Card, Toast, etc.) for the foundation ticket",
+        "Assigns every shell element either Wired (with owner ticket and state source) or Omit",
+        "Includes screen and modal parity checklists covering layout, widgets, and intentional omissions",
+        "Enforces cross-cutting blocking edges and requires References on all tickets including modal, cross-cutting, and E2E tickets"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "skill_name": "to-tickets",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/to-tickets — Break docs/spec.md and docs/ui-contract.md into vertical slice tickets. The repo has @mockups/ (dashboard.png, dashboard.html, create-modal.png, create-modal.html, settings.png, DESIGN.md), docs/glossary.md, and docs/adr/0001-arch.md.",
+      "expected_output": "Presents vertical slice breakdown with blocking edges for user approval, and when published, every ticket (including foundation, modal, cross-cutting, and E2E tickets) includes a References section with exact governing prototype/contract/ADR paths while omitting stale src/... implementation paths.",
+      "files": [],
+      "expectations": [
+        "Reads docs/ui-contract.md, mockups, glossary, and ADRs in addition to docs/spec.md",
+        "Proposes tracer-bullet vertical slices with explicit Blocked by edges and asks the user to approve granularity before publishing",
+        "Includes a References section on every ticket (including modal, cross-cutting, and E2E tickets, not only 1-to-1 page tickets) pointing to the governing mockup PNG/HTML, docs/ui-contract.md, docs/spec.md, and ADRs",
+        "Does not include stale codebase implementation file paths (e.g. src/components/...)"
+      ]
+    }
+  ]
+}

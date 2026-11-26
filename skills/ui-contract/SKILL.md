@@ -71,4 +71,4 @@ Write the contract to `docs/ui-contract.md` (or the project's docs directory) us
 ```
 
 ## Handoff to `/to-tickets` & Execution
-After writing the contract, pass it directly into `/to-tickets` so every generated ticket inherits the primitive inventory, shell ownership, screen parity notes, and blocking edges. During implementation, forward this skill (`--skill ui-contract`) alongside UI guidance skills to workers building or reviewing UI tickets.
+After writing the contract, pass it directly into `/to-tickets` so every generated ticket inherits the primitive inventory, shell ownership, screen parity notes, and blocking edges. Require `/to-tickets` to include a `References` section on **every** ticket (including foundation, modal, cross-cutting, and E2E verification tickets—not only 1-to-1 page tickets) pointing to the exact governing prototype files (screenshots/HTML/mockups), `docs/ui-contract.md`, `docs/spec.md`, and relevant ADRs/glossary. During implementation, forward this skill (`--skill ui-contract`) alongside UI guidance skills to workers building or reviewing UI tickets.
