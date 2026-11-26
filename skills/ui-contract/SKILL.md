@@ -43,7 +43,7 @@ Before running `/to-tickets`, declare the dependency edges that vertical slicing
 
 ## Output Format
 
-Maintain `docs/ui-contract.md` (or the project's docs directory) as a **living UI baseline**—use **repo-relative paths** for all prototype references, and **never** hardcode temporary `.scratch/` paths inside `docs/ui-contract.md` (reference the Parent Spec Issue `#...` if a tracker issue exists, or omit the spec path). When new screens or features are added in later batches, update `docs/ui-contract.md` **incrementally** (add/revise only the affected primitives, shell elements, and screen parity sections) rather than rewriting already-shipped screens. Use this structure:
+Maintain `docs/ui-contract.md` (or the project's docs directory) as a **living UI baseline**—use **repo-relative paths** for all prototype references. When new screens or features are added in later batches, update `docs/ui-contract.md` **incrementally** (add/revise only the affected primitives, shell elements, and screen parity sections) rather than rewriting already-shipped screens. Use this structure:
 
 ```markdown
 # UI & Integration Contract
