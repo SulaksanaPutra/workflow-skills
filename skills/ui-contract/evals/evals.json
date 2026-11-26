@@ -3,26 +3,27 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/ui-contract — Create docs/ui-contract.md from Parent Spec Issue #22 and @mockups/ (dashboard.png, dashboard.html, create-modal.html, settings.png, DESIGN.md).",
-      "expected_output": "Produces docs/ui-contract.md with repo-relative prototype paths, visual source precedence, shared UI primitive inventory, shell ownership & responsive rules, screen/modal parity checklists, and cross-cutting ticket rules referencing the Parent Spec Issue.",
+      "prompt": "/ui-contract - Create docs/ui-contract.md from our domain docs (docs/glossary.md, docs/domain-model.md, docs/adr/0001-arch.md) and @mockups/ (dashboard.png, dashboard.html, create-modal.html, settings.png, DESIGN.md).",
+      "expected_output": "Creates docs/ui-contract.md as a pure permanent UI baseline with repo-relative prototype paths, visual source precedence, shared UI primitive inventory, shell state & responsive rules, canonical modals, screen/modal parity checklists, and enduring cross-cutting invariants—with zero Spec Issue numbers, zero Owner Ticket columns, and zero .scratch/ references—and hands off to /to-spec.",
       "files": [],
-      "expectations": [
+      "assertions": [
         "Resolves any contradiction between DESIGN.md and HTML/PNG mockups explicitly",
-        "Uses repo-relative paths for all prototype references (never machine-specific absolute paths)",
-        "Defines a shared UI primitive inventory (Dialog, Select, Switch, Tabs, Button, Input, Card, Toast, etc.) for the foundation ticket",
-        "Assigns every shell element either Wired (with owner ticket and state source) or Omit",
-        "Includes screen and modal parity checklists covering layout, widgets, and intentional omissions",
-        "Enforces cross-cutting blocking edges and requires References on all tickets pointing to docs/ui-contract.md, the Parent Spec Issue, ADRs/glossary, and exact prototype paths"
+        "Uses repo-relative paths for all prototype and doc references (never OS-specific absolute paths)",
+        "Contains zero .scratch/ paths, zero Governing Spec headers, zero GitHub Spec/Ticket issue numbers, and no Owner Ticket column",
+        "Defines a shared UI primitive inventory and maps every App Shell element to Wired (with URL/context/API state source) or Omit",
+        "Includes screen and modal parity checklists plus desktop/mobile responsive rules",
+        "Hands off forward to /to-spec next"
       ]
     },
     {
       "id": 2,
-      "prompt": "/ui-contract — We added 1 new screen mockup (mockups/reports.png, mockups/reports.html) for Parent Spec Issue #31. Update docs/ui-contract.md.",
-      "expected_output": "Incrementally updates docs/ui-contract.md to add the new Reports screen parity checklist and any new primitives/shell links without rewriting or deleting existing screens.",
+      "prompt": "/ui-contract - We added a new analytics screen mockup (mockups/analytics.png, mockups/analytics.html) for our next release batch. Update docs/ui-contract.md.",
+      "expected_output": "Incrementally updates docs/ui-contract.md with the new Analytics parity section and any newly required primitives or shell links without rewriting existing shipped screen sections or introducing ticket/spec numbers.",
       "files": [],
-      "expectations": [
-        "Preserves existing screen parity checklists and primitives in docs/ui-contract.md",
-        "Adds only the incremental delta for the new Reports screen and any newly needed primitives or shell entries"
+      "assertions": [
+        "Preserves existing screen parity checklists and primitive entries in docs/ui-contract.md",
+        "Adds only the incremental delta for the new Analytics screen and any new primitives or shell controls",
+        "Does not add per-batch Spec Issue or Ticket IDs into docs/ui-contract.md"
       ]
     }
   ]

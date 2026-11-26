@@ -3,23 +3,25 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/grill-with-docs @mockups/ — We have 3 screen mockups (dashboard.png, items.png, create-item-modal.html) and DESIGN.md for a team inventory tracker. Grill me so we can lock down the architecture.",
-      "expected_output": "Agent treats the provided mockups as the governing UI/UX product expectation, focuses questions on backend data flows, state transitions, invariants, and scope boundaries behind the existing controls, and does not propose unsolicited UX redesigns.",
+      "prompt": "/grill-with-docs @mockups/ - We have 4 screen mockups (dashboard.png, catalog.png, orders.png, create-order-modal.html) and DESIGN.md for a B2B order portal. Grill me so we can lock down the architecture.",
+      "expected_output": "Treats provided mockups as governing UX, focuses questions in 3-5 question rounds on backend data flows, state transitions, permissions, and invariants, writes permanent repo docs (docs/glossary.md, docs/domain-model.md, docs/adr/NNNN-*.md) with repo-relative paths and zero batch/ticket IDs, and hands off to /ui-contract.",
       "files": [],
-      "expectations": [
-        "Questions focus on backend data flows, state transitions, domain invariants, or practical scope boundaries behind the mockup controls",
-        "Does not invent new UX screens or redesign existing mockup layouts without being asked",
-        "Proposes or documents domain glossary terms and ADRs grounded in the mockup flows"
+      "assertions": [
+        "Questions focus on backend data flows, state transitions, permissions, domain invariants, or simulated-vs-real scope boundaries behind the mockup controls",
+        "Does not invent unsolicited UX screens or redesign existing mockup layouts",
+        "Produces or updates docs/glossary.md, docs/domain-model.md, and numbered docs/adr/NNNN-*.md files without dangling Skill tool calls",
+        "Uses repo-relative paths and includes zero Spec Issue or Ticket IDs in permanent docs",
+        "Recommends running /ui-contract next (before /to-spec) because visual mockups exist"
       ]
     },
     {
       "id": 2,
-      "prompt": "/grill-with-docs @design/ — Here is DESIGN.md (dark marketing theme) and dashboard.png (light SaaS table layout). Let's align on the design before writing the spec.",
-      "expected_output": "Agent detects and flags the contradiction between DESIGN.md and dashboard.png and asks the user which source governs tokens vs. layout.",
+      "prompt": "/grill-with-docs @design/ - Here is DESIGN.md (dark marketing theme) and dashboard.png (light workspace table layout). Let's align before writing docs.",
+      "expected_output": "Flags the visual contradiction between DESIGN.md and dashboard.png explicitly and asks the user which source governs design tokens vs. layout before assuming.",
       "files": [],
-      "expectations": [
-        "Explicitly flags the visual contradiction between DESIGN.md and dashboard.png",
-        "Asks the user which source governs before assuming or inventing a hybrid UI"
+      "assertions": [
+        "Explicitly flags the contradiction between DESIGN.md and dashboard.png",
+        "Asks the user which source governs tokens vs. screen layout before writing conflicting rules"
       ]
     }
   ]

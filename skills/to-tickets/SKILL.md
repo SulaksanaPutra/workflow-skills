@@ -1,117 +1,138 @@
 ---
 name: to-tickets
-description: Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, published to the configured tracker (edges as text in one file per ticket locally, or native blocking links on a real tracker).
+description: "Break 1-to-N GitHub Spec Issues in a Milestone (or a single Spec Issue) into small, single-context vertical-slice sub-issues in one run, wiring native GitHub sub-issues, native blocked_by dependencies, standardized labels, and optional Projects v2 Kanban status."
 disable-model-invocation: true
 ---
 
 # To Tickets
 
-Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
+Break **one or all open GitHub Spec Issues** in a batch/Milestone into **tracer-bullet vertical-slice sub-issues** in a **single session**—complete with native GitHub Sub-Issue hierarchy, native `blocked_by` edges (both intra-spec and cross-spec), standardized Kanban/triage labels, and an immediate execution frontier.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
+## Position & Core Principle
+
+`/grill-with-docs` → `/ui-contract` → `/to-spec` → **`/to-tickets`**
+
+- **One run covers the whole Milestone:** Never force the user to open separate sessions per Spec Issue. Unless the user targets a single issue (e.g., `/to-tickets #22`), discover all open `type:spec` issues in the active Milestone/repo lacking sub-issues and process them together.
+- **GitHub-only, zero `.scratch/`:** Every ticket is published directly as a GitHub sub-issue under its Parent Spec Issue. Never create `.scratch/.../issues/*.md` files.
 
 ## Process
 
-### 1. Gather context
+### 1. Discover Target Spec Issues & Governing Docs
+1. Identify target Spec Issue(s):
+   - Explicit argument (`/to-tickets #22` or Milestone name): fetch those Spec Issue bodies via `gh issue view <num> --json number,title,body,milestone,labels`.
+   - No argument: query open `type:spec` issues via `gh issue list --label "type:spec" --state open --json number,title,body,milestone,labels` and filter to those not yet decomposed.
+2. Read the repository's permanent source-of-truth docs:
+   - `docs/ui-contract.md` (when present) and referenced visual prototype paths (`.stitch/*`, `mockups/*`, `DESIGN.md`)
+   - `docs/domain-model.md`, `docs/glossary.md`, and `docs/adr/*`
 
-Work from whatever is already in the conversation context. If the user passes a reference (a spec path, an issue number or URL) as an argument, fetch it and read its full body and comments.
+### 2. Draft Vertical Slices (Parallel Per-Spec Isolation When `N >= 2`)
+- **Single Spec Issue (`N = 1`):** Explore relevant codebase touchpoints and draft 3–8 vertical slices directly.
+- **Multiple Spec Issues (`N >= 2`):** Prevent context bloat by fanning out **parallel read-only workers** (up to 4 concurrent subagents or `opencode-orchestrate --tier fast` runners, one per Spec Issue). Each worker reads its assigned Spec Issue + permanent repo docs + relevant codebase seams and returns candidate `size:S`/`size:M` vertical slices with proposed intra-spec and upstream dependencies.
 
-If the repo contains a UI contract (e.g., `docs/ui-contract.md`), visual prototypes/mockups (e.g., `.stitch/`, `design/`, `mockups/`, `DESIGN.md`), a domain glossary, or ADRs, read them as well so every ticket inherits the exact UI primitives, shell ownership, screen parity rules, and cross-cutting dependencies.
+#### Vertical-Slice & Sizing Guardrails
+- **Narrow end-to-end tracer bullets:** Each slice cuts completely through schema, API/domain logic, UI, and behavioral tests—never horizontal layer-only tickets ("build all tables", "build all endpoints").
+- **Single-context size cap (`size:S` or `size:M`):** Target **3–8 tickets per Spec Issue**. If a candidate ticket would be `size:L` (e.g., bundling 10 database tables + 12 UI primitives + full app shell, or mixing two independent workflows), **split it before presenting** (for instance, separate *Core Schema & Seed* from *Shared UI Primitives* and *Responsive App Shell*).
+- **Wide mechanical refactors (the sole exception):** When renaming/retyping a shared symbol fans across the whole codebase, sequence as **expand → batched migrations → contract** so CI stays green at every step.
 
-### 2. Explore the codebase (optional)
+### 3. Wire Intra-Spec & Cross-Spec Blocking Edges
+Merge the per-spec drafts in the orchestrator and verify cross-cutting edges that isolated slicing often misses:
+1. **Foundation First:** Shared UI primitive and App Shell slices block downstream UI feature slices across all sibling specs.
+2. **Canonical Shared Modals:** Shared create/edit/confirmation modals defined in `docs/ui-contract.md` are built once in their owning slice and reused by downstream slices.
+3. **Global Preferences / Settings Wiring:** Slices persisting cross-cutting preferences (currency, defaults, limits, notification rules) are either **blocked by** their consuming feature slices or paired with a dedicated cross-cutting integration slice blocked by all consumers.
+4. **Interactive + Responsive Verification Gate:** Final E2E verification slices are blocked by the feature slices they exercise and must test live interactions + desktop/mobile viewports without horizontal overflow.
 
-If you have not already explored the codebase, do so to understand the current state of the code. Ticket titles and descriptions should use the project's domain glossary vocabulary, and respect ADRs in the area you're touching.
+### 4. Unified Review Gate (One Approval for the Entire Batch)
+Present **one consolidated plan** grouped by Parent Spec Issue (`Spec #22: <Title>`), showing for every proposed ticket:
+- **Key** (`S1-T1`, `S1-T2`, `S2-T1`, …), **Title**, **Size** (`S` | `M`), **Priority** (`p0` | `p1` | `p2`), and **Areas** (`ui`, `api`, `db`, `infra`)
+- **Blocked by:** exact symbolic keys (`S1-T1`, `S1-T2`) or `None (immediate frontier)`
+- **What it delivers:** user-observable end-to-end behavior
 
-Look for opportunities to prefactor the code to make the implementation easier. "Make the change easy, then make the easy change."
+Ask the user once:
+- Does the slice granularity feel right (`S`/`M`, single context window each)?
+- Are both intra-spec and cross-spec `Blocked by` edges accurate and minimal?
 
-### 3. Draft vertical slices
+Iterate until approved.
 
-Break the work into **tracer bullet** tickets.
+### 5. Publish Topologically via `scripts/publish-tickets.mjs`
+Once approved, write the structured ticket manifest to a temporary file (e.g., OS temp directory, never inside tracked repo directories) and execute:
 
-<vertical-slice-rules>
+```bash
+node "<skill-dir>/scripts/publish-tickets.mjs" --manifest "<temp-manifest.json>"
+```
 
-- Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, NOT a horizontal slice of one layer
-- A completed slice is demoable or verifiable on its own
-- Each slice is sized to fit in a single fresh context window
-- Any prefactoring should be done first
+*(Use `--dry-run` first if verifying DAG order and rendered Markdown; pass `--project <number>` if syncing a specific GitHub Project v2 board; leave tickets unassigned by default unless the user explicitly passes `--assign`.)*
 
-</vertical-slice-rules>
+The script deterministically:
+1. Rejects `size:L` slices (unless `--allow-large` was explicitly approved) and validates that `blockedBy` is a valid DAG with zero cycles.
+2. Ensures all standardized GitHub labels exist (`type:*`, `area:*`, `priority:*`, `size:*`, `status:*`, `ready-for-agent`, `needs-human`, `feature:<slug>`).
+3. Publishes tickets in **topological order** across all specs, resolving symbolic keys (`S1-T1`) into real `#<issue>` numbers inside every ticket body and inheriting each Parent Spec's Milestone.
+4. Sets Kanban labels (`status:ready` for the unblocked frontier, `status:backlog` for blocked tickets) + `ready-for-agent`.
+5. Attaches **native GitHub Sub-Issue** links (`POST .../issues/{spec}/sub_issues`) and **native `blocked_by` Issue Dependencies** (`POST .../issues/{ticket}/dependencies/blocked_by`).
+6. Syncs to GitHub Projects v2 (`Ready` vs `Backlog`) when configured and authorized, without failing if `project` scope is absent.
+7. Do **not** close or rewrite the Parent Spec Issue prose.
 
-Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
+## Ticket Issue Body Format (Rendered by `publish-tickets.mjs`)
 
-**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.
-
-### 4. Quiz the user
-
-Present the proposed breakdown as a numbered list. For each ticket, show:
-
-- **Title**: short descriptive name
-- **Blocked by**: which other tickets (if any) must complete first
-- **What it delivers**: the end-to-end behaviour this ticket makes work
-
-Ask the user:
-
-- Does the granularity feel right? (too coarse / too fine)
-- Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
-- Should any tickets be merged or split further?
-
-Iterate until the user approves the breakdown.
-
-### 5. Publish the tickets to the configured tracker
-
-Publish the approved tickets. **How** depends on the tracker `/setup-matt-pocock-skills` configured; the tickets are the same either way, only the shape of the blocking edges changes:
-
-- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
-- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. If the source was an existing issue, make each ticket its sub-issue (tracker doc's operation). Apply the `ready-for-agent` triage label unless instructed otherwise; the tickets are agent-grabbable by construction.
-
-Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
-
-Do NOT close or modify any parent issue.
-
-<local-ticket-template>
-
-# <NN>: <Ticket title>
-
-**What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
-
-**Blocked by:** the numbers/titles of the tickets that gate this one, or "None (can start immediately)".
-
-**Status:** ready-for-agent
-
-- [ ] Acceptance criterion 1
-- [ ] Acceptance criterion 2
-
-**References:** *(Include whenever visual prototypes, a UI contract, spec, glossary, or ADRs exist)*
-- Governing visual prototype(s) for this slice (exact repo-relative screenshot/HTML/mockup paths, including modals, cross-cutting flows, and E2E targets—not only 1-to-1 page tickets)
-- UI contract (`docs/ui-contract.md`), feature spec (`.scratch/<feature-slug>/spec.md` or Parent Spec Issue), domain glossary, and relevant ADRs
-
-</local-ticket-template>
-
-<issue-template>
-
+```markdown
 ## Parent
-
-A reference to the parent issue on the tracker (if the source was an existing issue, otherwise omit this section).
+#<spec-issue-number>
 
 ## What to build
-
-The end-to-end behaviour this ticket makes work, from the user's perspective, not layer-by-layer implementation.
+End-to-end user-observable behavior this slice delivers (using `docs/glossary.md` terms—no layer-by-layer checklist or stale `src/...` paths).
 
 ## Acceptance criteria
-
-- [ ] Criterion 1
-- [ ] Criterion 2
-
-## Blocked by
-
-- A reference to each blocking ticket, or "None (can start immediately)". Omit this section when blockers were set as native edges.
+- [ ] Testable behavioral criterion 1
+- [ ] Testable behavioral criterion 2
 
 ## References
+- `docs/ui-contract.md#<exact-section>` *(whenever UI applies)*
+- Repo-relative visual prototypes (e.g., `.stitch/<screen>.png`, `.stitch/<screen>.html`, `.stitch/DESIGN.md`)
+- Parent Spec `#<spec-issue-number>`, `docs/domain-model.md`, `docs/glossary.md`, and governing `docs/adr/NNNN-<slug>.md`
 
-*(Include whenever visual prototypes, a UI contract, spec, glossary, or ADRs exist so a fresh worker knows the exact source of truth before coding.)*
-- Governing visual prototype(s) for this slice (exact repo-relative screenshot/HTML/mockup paths, including modals, cross-cutting flows, and E2E targets)
-- UI contract (`docs/ui-contract.md`), Parent Spec Issue (`#...`, when applicable), domain glossary, and relevant ADRs
+## Blocked by
+- `#<blocker-number>` — <Blocker title> *(or `None (can start immediately)`)*
 
-</issue-template>
+## Definition of done
+- [ ] Automated behavioral tests cover acceptance criteria at the agreed testing seam
+- [ ] Typecheck, lint, and build pass with zero regressions
+```
 
-In either form, avoid specific **implementation** file paths (e.g., `src/...`) or code snippets: they go stale fast. **Do** include **repo-relative source-of-truth design and architecture paths** (visual prototypes/screenshots/HTML mockups, `docs/ui-contract.md`, glossary, ADRs) and the Parent Spec Issue link consistently across every relevant ticket so fresh workers do not drift from the product expectation. Exception for code: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
+### Content Guardrails
+- **Every ticket carries `References`:** Include repo-relative prototype, `docs/ui-contract.md`, `docs/domain-model.md`, `docs/glossary.md`, ADR, and Parent Spec `#N` references on **every** ticket (foundation, modals, backend/API, cross-cutting settings, and E2E—not just 1-to-1 page tickets) so fresh workers never drift from product expectations.
+- **No implementation file paths (`src/...`):** Codebase paths shift as upstream slices land; reference domain modules/concepts and governing `docs/` / prototype files instead.
+
+## Manifest Schema for `scripts/publish-tickets.mjs`
+
+```json
+{
+  "tickets": [
+    {
+      "key": "S1-T1",
+      "parentIssue": 22,
+      "title": "Bootstrap core ledger schema and seed fixtures",
+      "type": "feature",
+      "feature": "foundation",
+      "priority": "p0",
+      "size": "S",
+      "areas": ["db"],
+      "blockedBy": [],
+      "whatToBuild": "...",
+      "acceptanceCriteria": ["..."],
+      "references": [
+        "Parent Spec `#22`",
+        "`docs/domain-model.md`",
+        "`docs/adr/0001-architecture.md`"
+      ],
+      "definitionOfDone": [
+        "Automated tests verify schema constraints and seed fixtures",
+        "Typecheck and build pass"
+      ]
+    }
+  ]
+}
+```
+
+## Handoff & Frontier Execution
+Delete the temporary manifest file and report:
+1. Published sub-issues grouped under each Parent Spec Issue.
+2. The **Immediate Execution Frontier** (all `status:ready` tickets with zero open blockers that `opencode-orchestrator` or subagents can execute immediately—in parallel `--worktree` waves when touching disjoint file sets).

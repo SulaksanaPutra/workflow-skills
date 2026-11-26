@@ -1,0 +1,5 @@
+interface:
+  display_name: "UI Contract"
+  short_description: "Lock permanent UI primitives, shell state, and screen parity"
+policy:
+  allow_implicit_invocation: true

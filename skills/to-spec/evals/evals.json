@@ -3,15 +3,25 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/to-spec — Turn our grilling session, docs/glossary.md, docs/adr/0001-architecture.md, and @mockups/ (dashboard.png, settings.png, DESIGN.md) into a spec and publish it to GitHub Issues.",
-      "expected_output": "Spec follows the spec template, proposes high-level testing seams for user confirmation, omits implementation file paths (e.g. src/...), references governing artifacts using repo-relative paths, and publishes to the issue tracker without committing a duplicate docs/spec.md.",
+      "prompt": "/to-spec - Turn our completed grilling docs (docs/glossary.md, docs/domain-model.md, docs/adr/0001-arch.md) and docs/ui-contract.md for our 5-screen multi-workflow MVP (@mockups/) into GitHub specs.",
+      "expected_output": "Decomposes the multi-capability MVP into an ordered Spec Map of N capability-scoped specs (3-8 tickets each) under a GitHub Milestone, maps all Wired shell controls and shared modals from docs/ui-contract.md to owning specs, asks user once to confirm Spec Map + high-level testing seams, and publishes formatted GitHub Spec Issues via scripts/publish-specs.mjs with standardized labels and zero .scratch/ or docs/spec.md files.",
       "files": [],
-      "expectations": [
-        "Includes Problem Statement, Solution, numbered User Stories, Implementation Decisions, Testing Decisions, and Out of Scope",
-        "Does not include implementation file paths such as src/... or internal component file paths",
-        "References governing source-of-truth artifacts (mockups, DESIGN.md, glossary, ADRs) using repo-relative paths",
-        "Publishes the spec as a tracker issue (or scopes to .scratch/<feature-slug>/spec.md in local-only mode) without creating a duplicate monolithic docs/spec.md",
-        "Asks the user to confirm the proposed testing seams before publishing"
+      "assertions": [
+        "Decomposes the multi-capability scope into multiple capability-scoped Spec Issues under a Milestone rather than 1 giant app-wide spec",
+        "Maps App Shell elements and canonical shared modals from docs/ui-contract.md to specific specs in the Spec Map",
+        "Presents Spec Map and high-level behavioral testing seams for single user confirmation before publishing",
+        "Uses repo-relative paths to docs/ui-contract.md, prototypes, glossary, domain-model, and ADRs while omitting src/... implementation paths",
+        "Requires no external tracker setup skill and does not create .scratch/.../spec.md or docs/spec.md"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/to-spec - Synthesize our small webhook retry backoff enhancement from docs/adr/0004-webhook-retries.md into a GitHub spec.",
+      "expected_output": "Recognizes single-capability scope (3-5 slices), proposes 1 Spec Issue and its testing seam for confirmation, and publishes directly to GitHub Issues with standardized labels.",
+      "files": [],
+      "assertions": [
+        "Plans 1 single Spec Issue when the scope is a single small capability rather than over-splitting",
+        "Confirms testing seam with the user before publishing to GitHub Issues"
       ]
     }
   ]

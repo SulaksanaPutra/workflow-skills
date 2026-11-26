@@ -1,74 +1,93 @@
 ---
 name: ui-contract
-description: Bridge product specs and visual prototypes (Stitch, Figma, HTML mockups, DESIGN.md) into concrete UI primitive inventories, shell-state ownership, screen parity checklists, and cross-cutting ticket dependencies before breaking work into tickets. Use this skill whenever a project has visual designs or mockups and you are moving from a spec to tickets (e.g., between /to-spec and /to-tickets), auditing design-to-code drift, or defining shared UI components and responsive rules—even if the user doesn't explicitly ask for a "UI contract".
+description: "Create or incrementally update docs/ui-contract.md as a permanent, whole-product UI baseline bridging visual prototypes (Stitch, Figma, HTML mockups, screenshots, DESIGN.md) and domain docs before /to-spec and /to-tickets. Use whenever a project has visual designs or mockups and needs shared UI primitive inventories, app-shell state contracts, responsive rules, and screen/modal parity checklists—or when auditing design-to-code drift."
 ---
 
 # UI Contract
 
-Bridge the gap between domain-focused specs (`/to-spec`) and vertical implementation tickets (`/to-tickets`) when visual prototypes or design docs exist.
+Establish and maintain `docs/ui-contract.md` as the **permanent, living UI baseline** for the repository whenever visual prototypes, mockups, or design docs exist.
 
-Domain specs and vertical slices naturally focus on data models, APIs, and user stories. Without an explicit UI contract, foundation tickets under-build shared primitives, later tickets hand-roll duplicate controls, shell widgets (search bars, date pickers) end up dead, and global settings get persisted without being wired into consumers. This skill prevents that drift in one lightweight pass before tickets are created.
+## Why This Step Precedes `/to-spec` and `/to-tickets`
+
+`/grill-with-docs` → **`/ui-contract`** → `/to-spec` → `/to-tickets`
+
+Domain interviews and feature specs naturally focus on entities, APIs, and user stories. Without a dedicated UI contract in git:
+- Foundation work under-builds shared UI primitives, causing feature tickets to hand-roll inconsistent raw HTML controls.
+- Global shell elements (sidebars, search inputs, period/workspace pickers, notification menus) get rendered as dead mockup chrome or duplicated inside individual pages.
+- Global preferences/settings get saved to a database without ever being wired into consuming screens.
+
+Running `/ui-contract` **before `/to-spec`** keeps `docs/ui-contract.md` a pure, permanent product document. Specs and tickets then point **upward** to `docs/ui-contract.md#<section>`, while `docs/ui-contract.md` never points downward to temporary files, Spec Issue numbers, or per-batch Ticket IDs.
 
 ## Process
 
 ### 1. Audit Visual Sources & Resolve Contradictions
-Inspect every visual reference in the repo (such as `.stitch/`, `design/`, `mockups/`, `DESIGN.md`, HTML prototypes, or screenshots) alongside the product spec.
-- Check whether design docs and HTML/image prototypes actually agree. If a `DESIGN.md` describes a different visual style than the screen mockups, flag the conflict explicitly and state which source governs tokens vs. layout.
-- Separate **real product scope** from **prototype chrome** (hardcoded demo numbers, fake automation badges, or placeholder links) so workers do not accidentally build dead UI or guess which features are real.
+Inspect all visual artifacts in the repository (e.g., `.stitch/`, `design/`, `mockups/`, `DESIGN.md`, HTML/CSS prototypes, screenshots) alongside `docs/glossary.md`, `docs/domain-model.md`, and `docs/adr/`.
+- Verify whether `DESIGN.md` and screen prototypes agree. If colors, typography, theme polarity, or navigation chrome conflict, state explicitly which source governs design tokens vs. screen layout.
+- Separate **real product controls** from **prototype chrome** (hardcoded demo badges, decorative links, simulated rails) so downstream specs and workers know exactly what is wired, simulated, or omitted.
 
 ### 2. Define the Shared UI Primitive Inventory
-List every interactive primitive required across screens so the foundation ticket builds them once instead of each feature slice hand-rolling raw HTML elements.
-- Cover at minimum: `Dialog` / `Modal`, `Select` / `Dropdown`, `Switch` / `Toggle`, `Tabs`, `Progress`, `Badge`, `Avatar`, `Button`, `Input`, `Card`, and `Alert` / `Toast`.
-- Specify the underlying mechanism (e.g., Radix UI / shadcn primitives or native `<dialog>` wrapper) and forbid duplicate inline implementations in feature tickets.
+Catalog the reusable accessible UI primitives required across screens so foundation work delivers them once:
+- Cover interactive controls present in the designs: `Button`, `Input` / `SearchInput`, `Select` / `Dropdown`, `Dialog` / `Modal`, `Switch` / `Toggle`, `Tabs`, `Card`, `Badge`, `Avatar`, `Table` / `Pagination`, `Progress`, `Toast` / `Alert`, etc.
+- Specify the component mechanism (e.g., accessible headless primitives or native `<dialog>` wrapper), required variants/states, and forbid ad-hoc duplicate raw HTML controls in feature views.
 
-### 3. Assign Shell, Shared State & Modal Ownership
-Global shell elements (topbars, sidebars, nav search inputs, global date/scope pickers, notification bells, user menus) often get rendered as static mockup HTML in Ticket 1 and ignored by later tickets, or duplicated locally inside individual pages.
-- For every interactive element in the App Shell, assign exactly one state:
-  - **Wired**: Name the URL param, context, or API that drives it, and which ticket owns the wiring.
-  - **Removed / Deferred**: Explicitly instruct Ticket 1 to omit it rather than rendering a dead control.
-- **Shared Filter & Modal Ownership**: Declare the single source of truth for cross-screen filters (e.g. URL query params or shared context for period/workspace scope) so pages never build duplicate local pickers, and name the canonical owner for shared modals (e.g. create/edit/confirm dialogs) triggered from multiple screens.
-- Define responsive behavior for the shell upfront (e.g., sidebar collapse/drawer breakpoint on mobile viewports) so narrow screens are never squeezed by fixed desktop widths.
+### 3. Define the App Shell, Shared State & Modal Contract
+Document how persistent chrome and cross-screen state behave across the whole product (without tying elements to one-off ticket numbers):
+- For every interactive element in the App Shell (navigation links, scope/workspace switchers, period selectors, global search, notification triggers, primary action CTAs, profile menus), set status to either:
+  - **`Wired`**: Define the single source of truth driving it (URL search param, shared client/server context, or API endpoint) and its expected interaction across routes.
+  - **`Omit`**: Explicitly exclude prototype-only chrome so workers never ship dead buttons or unwired inputs.
+- **Canonical Shared Modals**: Identify modals triggered from multiple routes (create/edit forms, confirmation flows) so one shared component serves every entry point.
+- **Responsive Breakpoint Contract**: Specify desktop vs. tablet/mobile layout behavior (e.g., fixed sidebar collapsing into an off-canvas drawer below `1024px`, multi-column grids stacking cleanly with zero horizontal overflow).
 
-### 4. Map Screen & Widget Parity Checklists
-For each route or modal in the spec, create a concise parity table comparing the visual prototype to the real implementation:
-- **Layout & Grid**: Column proportions, card order, and responsive breakpoints.
-- **Widgets Kept & Wired**: Exact controls, tabs, pagination style, and actions (e.g., clickable receipt preview/download on transaction rows).
-- **Intentional Divergences**: Mockup widgets replaced or omitted due to real-app scope (e.g., replacing fake static metrics with real admin CRUD forms), so workers don't improvise randomly.
+### 4. Map Screen & Modal Parity Checklists
+For each route and shared modal (plus required auth/utility routes implied by ADRs even if unmocked):
+- Anchor to exact **repo-relative** prototype paths (both screenshot `.png` and `.html` where present).
+- Document **Layout & Grid**, **Required Widgets & Interactions** (filters, empty/error states, row actions, validation gates), and **Intentional Omissions / Replacements**.
 
-### 5. Enforce Cross-Cutting Ticket Dependencies
-Before running `/to-tickets`, declare the dependency edges that vertical slicing usually misses:
-- **Shared Primitives**: Foundation ticket blocks all UI feature tickets and must deliver the full primitive inventory.
-- **Global Preferences / Settings**: Any ticket that persists cross-cutting settings (currency, default modes, notification toggles, limits) must either be **blocked by** all consumer tickets or paired with a final **Cross-Cutting Integration** ticket that wires and tests every setting end-to-end.
-- **Verification**: Require the final E2E/verification ticket to exercise interactive controls (not just `toBeVisible()`), verify cross-cutting settings in consumers, and check both desktop and mobile viewports.
+### 5. Capture Enduring Cross-Cutting UI Invariants
+State the architectural UI rules that every future spec and ticket batch must respect:
+- Shared UI primitives and App Shell layout land before feature views consume them.
+- Persisted user/workspace preferences must wire into every consuming screen and modal end-to-end.
+- Verification exercises live interactive controls (not visibility checks alone) across both desktop and mobile viewports with zero horizontal overflow.
 
-## Output Format
+## Output Format & Lifetime Rules
 
-Maintain `docs/ui-contract.md` (or the project's docs directory) as a **living UI baseline**—use **repo-relative paths** for all prototype references. When new screens or features are added in later batches, update `docs/ui-contract.md` **incrementally** (add/revise only the affected primitives, shell elements, and screen parity sections) rather than rewriting already-shipped screens. Use this structure:
+Write or incrementally update `docs/ui-contract.md` using this structure:
 
 ```markdown
 # UI & Integration Contract
 
-## 1. Visual Source Precedence & Contradictions
-- Governing sources and any resolved conflicts between design docs and mockups.
+## 1. Visual Source Precedence & Resolved Contradictions
+- Governing sources (repo-relative paths) and token vs. layout precedence rules.
 
-## 2. Shared UI Primitives (Foundation Ticket Scope)
-| Primitive | Required Variants / Behavior | Notes |
-| --- | --- | --- |
-
-## 3. App Shell Ownership & Responsive Rules
-| Shell Element | Status (`Wired` / `Omit`) | Owner Ticket | State / Behavior |
+## 2. Shared UI Primitive Inventory
+| Primitive | Mechanism / Base | Required Variants & Accessibility | Anti-Duplication Rule |
 | --- | --- | --- | --- |
-- Mobile / responsive breakpoint rules for sidebar and header.
+
+## 3. App Shell, Shared State & Responsive Contract
+| Shell / Shared Element | Status (`Wired` / `Omit`) | State Source (URL / Context / API) | Cross-Route Behavior |
+| --- | --- | --- | --- |
+
+### Canonical Shared Modals
+- `<ModalName>`: Trigger points, shared props/modes, validation behavior.
+
+### Responsive Rules
+- Desktop vs. mobile/tablet viewport rules and overflow constraints.
 
 ## 4. Screen & Modal Parity Checklists
-### <Screen / Route Name> (ref: <prototype path>)
+### <Screen or Modal Name> (ref: `<repo-relative prototype paths>`)
 - **Layout**: ...
 - **Required Widgets & Interactions**: ...
 - **Intentional Prototype Omissions / Replacements**: ...
 
-## 5. Cross-Cutting Ticket Rules (For `/to-tickets`)
-- Explicit blocking edges for Settings/Preferences, Shell wiring, and E2E interactive + mobile checks.
+## 5. Enduring UI & Integration Invariants
+- Cross-cutting rules for primitive reuse, preference-to-consumer wiring, and interactive desktop + mobile verification.
 ```
 
-## Handoff to `/to-tickets` & Execution
-After writing or updating the contract, pass it directly into `/to-tickets` so every generated ticket inherits the primitive inventory, shell ownership, screen parity notes, and blocking edges. Require `/to-tickets` to include a `References` section on **every** ticket (including foundation, modal, cross-cutting, and E2E verification tickets—not only 1-to-1 page tickets) pointing to the exact **repo-relative** prototype files (screenshots/HTML/mockups), `docs/ui-contract.md`, the Parent Spec Issue (or local feature spec), and relevant ADRs/glossary. During implementation, forward this skill (`--skill ui-contract`) alongside UI guidance skills to workers building or reviewing UI tickets.
+### Strict One-Way Reference Guardrails
+- **Repo-relative paths only:** Always write `.stitch/...`, `mockups/...`, `docs/adr/...`—never OS-specific absolute paths (`C:\...`, `/Users/...`).
+- **Zero ephemeral or per-batch references:** Never write `.scratch/` paths, `Governing Spec` headers, GitHub Spec Issue numbers (`#22`), Ticket numbers, or an `Owner Ticket` column inside `docs/ui-contract.md`. Batch ownership belongs in `/to-spec` and `/to-tickets`.
+- **Incremental delta updates:** When new screens or features arrive in later milestones, update `docs/ui-contract.md` incrementally (add/revise only affected primitives, shell items, and screen checklists) while preserving existing shipped sections.
+
+## Handoff
+- After creating or updating `docs/ui-contract.md`, direct the user to run **`/to-spec`** next so capability Spec Issues map directly onto sections of `docs/ui-contract.md`.
+- During code implementation and diff review, forward this skill (`--skill ui-contract`) alongside UI engineering skills so workers verify primitive reuse, shell wiring, and screen parity.
