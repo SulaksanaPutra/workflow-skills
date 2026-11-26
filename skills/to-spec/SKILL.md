@@ -1,12 +1,12 @@
 ---
 name: to-spec
-description: "Synthesize the current design and permanent repo docs into 1-to-N capability-scoped GitHub Spec Issues under a Milestone, with standardized labels and optional Projects v2 Kanban sync. Pipeline step 3 after /grill-with-docs and /ui-contract, before /to-tickets."
+description: "Synthesize the current design and permanent repo docs into 1-to-N capability-scoped GitHub Spec Issues under a Milestone, using native GitHub Issue Types and automatic GitHub Projects v2 board creation/sync. Pipeline step 3 after /grill-with-docs and /ui-contract, before /to-tickets."
 disable-model-invocation: true
 ---
 
 # To Spec
 
-Synthesize the current conversation and permanent repository documentation into **1-to-N capability-scoped GitHub Spec Issues**—without re-interviewing domain requirements and without creating local `.scratch/` or duplicate `docs/spec.md` files.
+Synthesize the current conversation and permanent repository documentation into **1-to-N capability-scoped GitHub Spec Issues**—using **native GitHub Issue Types** (no custom `type:*` labels) and automatically attaching to an existing **GitHub Project v2** board (or creating and linking one if none exists).
 
 ## Position & Core Principle
 
@@ -19,8 +19,10 @@ A Spec Issue is a **frozen, per-batch decision record** published directly on Gi
 
 ## Process
 
-### 1. Gather Repository & GitHub Context
-1. Verify GitHub repository access via `gh repo view --json nameWithOwner,hasIssuesEnabled`.
+### 1. Gather Repository, Auth & GitHub Context
+1. Verify GitHub repository access and `project` token scope upfront:
+   - Run `gh repo view --json nameWithOwner,hasIssuesEnabled` and `gh auth status`.
+   - If `gh auth status` lacks `project` (or `read:project`) scope needed to inspect/create GitHub Projects v2 boards, ask the user to run `gh auth refresh -h github.com -s project` before publishing (unless they explicitly ask to skip Project board sync via `--skip-project`).
 2. Read existing permanent docs if not already in context: `docs/glossary.md`, `docs/domain-model.md`, `docs/adr/*`, `docs/ui-contract.md`, and referenced visual prototypes.
 3. Explore existing codebase modules and test suites (if any) to identify current architecture and testing conventions.
 
@@ -35,7 +37,7 @@ Evaluate the scope being planned:
 
 ### 3. Propose Spec Map & Testing Seams (Single Approval Gate)
 Do not re-interview product requirements, **but** present one concise summary for user confirmation before publishing to GitHub:
-1. **Target Milestone** (new or existing GitHub Milestone name, if publishing a multi-spec batch or release).
+1. **Target Milestone & Project Board** (Milestone title + existing repo GitHub Project v2 board or new board title to create).
 2. **Spec Map Table**: Key (`S1`, `S2`, …), `Spec: <Title>`, Capability scope + owned `ui-contract` shell/modals, Spec-level dependencies, and estimated ticket count (`3–8`).
 3. **High-Level Testing Seams**: Prefer existing high-level seams that verify external behavior rather than internal implementation details; aim for the fewest, highest-leverage seams across the codebase.
 
@@ -48,12 +50,13 @@ Once confirmed, write a temporary JSON manifest (outside tracked repo files, e.g
 node "<skill-dir>/scripts/publish-specs.mjs" --manifest "<temp-manifest.json>"
 ```
 
-*(Pass `--dry-run` first if validating structure, `--project <number>` if targeting a specific GitHub Project v2 board, or `--assign @me` only when the user explicitly requests assignment.)*
+*(Pass `--dry-run` first if validating structure, `--project <number>` to target a specific Project v2 number, `--skip-project` only if the user explicitly declines Projects v2, or `--assign @me` only when requested.)*
 
 The script automatically:
-- Ensures the standardized GitHub label taxonomy exists (`type:spec`, `area:ui|api|db|infra`, `priority:p0|p1|p2`, `size:S|M|L`, `status:backlog|ready|in-progress|in-review`, `ready-for-agent`, `needs-human`, `feature:<slug>`).
-- Creates or reuses the GitHub Milestone.
-- Publishes all 1..N Spec Issues in dependency order (substituting `{{S1}}` placeholders with real `#<issue>` numbers), sets `status:ready` on unblocked specs (`status:backlog` on gated specs), links native GitHub `blocked_by` dependencies between specs, leaves issues unassigned by default, and syncs to GitHub Projects v2 when `project` token scope is active (reporting a clear `gh auth refresh -s project` hint if missing).
+- Resolves **native GitHub Issue Types** on the repository (selecting `Spec` or `Epic` when configured on the org/user, otherwise `Feature`)—never creating custom `type:*` labels.
+- Ensures non-type metadata labels exist (`area:ui|api|db|infra`, `priority:p0|p1|p2`, `size:S|M|L`, `ready-for-agent`, `needs-human`, `feature:<slug>`).
+- **Discovers or creates the GitHub Project v2 board:** Reuses an open Project v2 already linked to the repository (or an existing open owner-level project matching the project/milestone/repo name and links it to the repository); if none exists, creates a new Project v2 linked to the repository and initializes Kanban `Status` columns (`Backlog`, `Ready`, `In Progress`, `In Review`, `Done`).
+- Creates or reuses the GitHub Milestone, publishes all 1..N Spec Issues in dependency order, runs a second reconciliation pass so both upstream (`{{S1}}`) and forward/sibling (`{{S2}}`, `{{S3}}`) placeholders resolve to real `#<issue>` numbers, rejects `file://` or OS-absolute paths, attaches native `blocked_by` dependencies, adds every Spec Issue to the Project v2 board (`Ready` if unblocked, `Backlog` if blocked), and leaves issues unassigned by default.
 
 ## Spec Issue Body Template
 
@@ -85,7 +88,7 @@ How this capability works end-to-end from the user's perspective, using ubiquito
 
 ## Implementation Decisions
 - Modules, public interfaces, data model / schema rules, API contracts, state transitions, and invariants.
-- **No implementation file paths (`src/...`)** that go stale quickly.
+- **No `file:///` URIs or implementation file paths (`src/...`)** that go stale quickly.
 - *Exception:* Concise state-machine, schema, or type-shape snippets from a prototype that express a decision more precisely than prose.
 
 ## Testing Seams
@@ -104,6 +107,7 @@ _Populated automatically via native GitHub Sub-Issues when `/to-tickets` runs._
 
 ```json
 {
+  "projectTitle": "Product Roadmap",
   "milestone": {
     "title": "v1.0 — Core Release",
     "description": "End-to-end core capabilities"
@@ -112,6 +116,7 @@ _Populated automatically via native GitHub Sub-Issues when `/to-tickets` runs._
     {
       "key": "S1",
       "title": "Spec: Foundation — App Shell, Shared Primitives & Base Schema",
+      "issueType": "Feature",
       "feature": "foundation",
       "priority": "p0",
       "areas": ["ui", "db"],
@@ -123,4 +128,4 @@ _Populated automatically via native GitHub Sub-Issues when `/to-tickets` runs._
 ```
 
 ## Handoff
-Report the published Milestone and Spec Issue URLs/numbers (plus any Projects v2 auth hint if surfaced by the script), delete the temporary manifest file, and tell the user they can run **`/to-tickets`** once to break all published Spec Issues into vertical-slice sub-issues in a single pass.
+Report the published Milestone, GitHub Project v2 board URL, and Spec Issue URLs/numbers, delete the temporary manifest file, and tell the user they can run **`/to-tickets`** once to break all published Spec Issues into vertical-slice sub-issues on the same board.

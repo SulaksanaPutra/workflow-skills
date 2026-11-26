@@ -4,11 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+// Native GitHub Issue Types replace custom type:* labels, and Projects v2 Status replaces status:* labels.
 const BASE_LABELS = [
-  ['type:spec', '5319E7', 'Parent capability specification'],
-  ['type:feature', '1D76DB', 'End-to-end vertical feature slice'],
-  ['type:chore', '6A737D', 'Prefactoring, tooling, or verification task'],
-  ['type:bug', 'D73A4A', 'Defect or regression fix'],
   ['area:ui', '0E8A16', 'Frontend UI, components, and responsive layout'],
   ['area:api', '0052CC', 'Backend API routes, actions, and services'],
   ['area:db', 'FBCA04', 'Database schema, migrations, and queries'],
@@ -19,34 +16,62 @@ const BASE_LABELS = [
   ['size:S', 'C2E0C6', 'Small single-context slice'],
   ['size:M', 'FEF2C0', 'Medium single-context slice'],
   ['size:L', 'F9D0C4', 'Oversized slice — split recommended'],
-  ['status:backlog', 'E4E669', 'Kanban: Blocked by upstream work'],
-  ['status:ready', '0E8A16', 'Kanban: Unblocked and ready to claim'],
-  ['status:in-progress', '1D76DB', 'Kanban: Actively being implemented'],
-  ['status:in-review', '5319E7', 'Kanban: Pull request or verification review'],
   ['ready-for-agent', '0E8A16', 'Self-contained and ready for autonomous agent execution'],
   ['needs-human', 'D93F0B', 'Requires human input, credentials, or product decision'],
 ];
 
+const KANBAN_OPTIONS = [
+  { name: 'Backlog', color: 'GRAY', description: 'Blocked by upstream dependencies' },
+  { name: 'Ready', color: 'GREEN', description: 'Unblocked frontier ready to start' },
+  { name: 'In Progress', color: 'BLUE', description: 'Actively being implemented' },
+  { name: 'In Review', color: 'PURPLE', description: 'Pull request or verification review' },
+  { name: 'Done', color: 'GREEN', description: 'Completed and verified' },
+];
+
 function parseArgs(argv) {
-  const out = { dryRun: false, allowLarge: false };
+  const out = { dryRun: false, allowLarge: false, skipProject: false, discoverSpecs: false };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') out.dryRun = true;
     else if (a === '--allow-large') out.allowLarge = true;
+    else if (a === '--skip-project') out.skipProject = true;
+    else if (a === '--discover-specs') out.discoverSpecs = true;
     else if (a === '--manifest') out.manifest = argv[++i];
     else if (a === '--repo') out.repo = argv[++i];
     else if (a === '--project') out.project = Number(argv[++i]);
+    else if (a === '--project-title') out.projectTitle = argv[++i];
     else if (a === '--assign') out.assign = argv[++i];
   }
   return out;
 }
 
-function gh(args, { allowFail = false } = {}) {
-  const res = spawnSync('gh', args, { encoding: 'utf8' });
+function gh(args, { allowFail = false, input } = {}) {
+  const res = spawnSync('gh', args, { encoding: 'utf8', input });
   if (res.status !== 0 && !allowFail) {
     throw new Error(`gh ${args.join(' ')} failed (${res.status}): ${(res.stderr || res.stdout || '').trim()}`);
   }
   return { ok: res.status === 0, stdout: (res.stdout || '').trim(), stderr: (res.stderr || '').trim() };
+}
+
+function graphql(query, variables = {}, { allowFail = false } = {}) {
+  const res = gh(['api', 'graphql', '--input', '-'], {
+    allowFail: true,
+    input: JSON.stringify({ query, variables }),
+  });
+  let parsed = null;
+  try {
+    parsed = res.stdout ? JSON.parse(res.stdout) : null;
+  } catch {}
+  if ((!res.ok || (parsed && parsed.errors && parsed.errors.length)) && !allowFail) {
+    const msg = parsed && parsed.errors ? parsed.errors.map((e) => e.message).join('; ') : res.stderr || res.stdout;
+    throw new Error(`GraphQL error: ${msg}`);
+  }
+  return {
+    ok: res.ok && !(parsed && parsed.errors && parsed.errors.length),
+    data: parsed ? parsed.data : null,
+    errors: parsed ? parsed.errors || [] : [],
+    stderr: res.stderr,
+  };
 }
 
 function slugify(val) {
@@ -58,6 +83,280 @@ function slugify(val) {
 
 function isIssueRef(ref) {
   return /^#?\d+$/.test(String(ref).trim());
+}
+
+function normalizeTicketIssueTypeName(raw) {
+  const v = String(raw || 'Task').trim().toLowerCase();
+  if (v === 'bug' || v === 'defect') return 'Bug';
+  if (v === 'feature' && raw === 'Feature') return 'Feature';
+  // Vertical slices, chores, prefactors, and tasks map to GitHub's native "Task" IssueType under the parent Spec.
+  return 'Task';
+}
+
+function resolveTicketIssueType(enabledTypes, raw) {
+  if (!enabledTypes || !enabledTypes.length) return null;
+  const preferred = normalizeTicketIssueTypeName(raw);
+  const candidates = [preferred, 'Task', 'Feature', 'Bug'];
+  for (const c of candidates) {
+    const found = enabledTypes.find((t) => t.name.toLowerCase() === c.toLowerCase());
+    if (found) return found;
+  }
+  return enabledTypes[0];
+}
+
+function setIssueType(issueNodeId, issueTypeId) {
+  if (!issueNodeId || !issueTypeId) return;
+  graphql(
+    `mutation($issueId: ID!, $issueTypeId: ID!) {
+      updateIssueIssueType(input: { issueId: $issueId, issueTypeId: $issueTypeId }) {
+        issue { id }
+      }
+    }`,
+    { issueId: issueNodeId, issueTypeId }
+  );
+}
+
+function discoverOpenSpecs(owner, name) {
+  const res = graphql(
+    `query($owner: String!, $name: String!) {
+      repository(owner: $owner, name: $name) {
+        issues(states: OPEN, first: 100, orderBy: { field: CREATED_AT, direction: ASC }) {
+          nodes {
+            number
+            title
+            body
+            url
+            issueType { name }
+            milestone { number title }
+            parent { number }
+            subIssues { totalCount }
+          }
+        }
+      }
+    }`,
+    { owner, name }
+  );
+  const all = res.data?.repository?.issues?.nodes || [];
+  const undecomposedSpecs = all.filter((iss) => {
+    if (!iss || iss.parent) return false;
+    if ((iss.subIssues?.totalCount || 0) > 0) return false;
+    const tName = iss.issueType?.name?.toLowerCase() || '';
+    return ['spec', 'epic', 'feature'].includes(tName) || /^spec:/i.test(iss.title);
+  });
+  return undecomposedSpecs;
+}
+
+function fetchRepoMetadata(owner, name) {
+  const res = graphql(
+    `query($owner: String!, $name: String!) {
+      repository(owner: $owner, name: $name) {
+        id
+        name
+        hasIssuesEnabled
+        owner { id login __typename }
+        issueTypes(first: 25) { nodes { id name isEnabled } }
+      }
+    }`,
+    { owner, name }
+  );
+  const repo = res.data.repository;
+  if (!repo.hasIssuesEnabled) throw new Error(`GitHub Issues are disabled on ${owner}/${name}.`);
+  return {
+    id: repo.id,
+    name: repo.name,
+    owner: repo.owner,
+    issueTypes: (repo.issueTypes?.nodes || []).filter((t) => t && t.isEnabled !== false),
+  };
+}
+
+function fetchProjectStatusField(projectId) {
+  const res = graphql(
+    `query($projectId: ID!) {
+      node(id: $projectId) {
+        ... on ProjectV2 {
+          id
+          number
+          title
+          url
+          field(name: "Status") {
+            ... on ProjectV2SingleSelectField {
+              id
+              name
+              options { id name }
+            }
+          }
+        }
+      }
+    }`,
+    { projectId }
+  );
+  return res.data.node;
+}
+
+function ensureProjectBoard(repoMeta, { projectNumber, projectTitle, milestoneTitle }) {
+  const ownerLogin = repoMeta.owner.login;
+  const isOrg = repoMeta.owner.__typename === 'Organization';
+  const ownerField = isOrg ? 'organization' : 'user';
+
+  const listRes = graphql(
+    `query($owner: String!, $name: String!) {
+      repository(owner: $owner, name: $name) {
+        projectsV2(first: 20) { nodes { id number title closed url } }
+      }
+      ${ownerField}(login: $owner) {
+        projectsV2(first: 50) { nodes { id number title closed url } }
+      }
+    }`,
+    { owner: ownerLogin, name: repoMeta.name },
+    { allowFail: true }
+  );
+
+  if (!listRes.ok) {
+    const scopeErr = listRes.errors.some((e) => e.type === 'INSUFFICIENT_SCOPES' || /read:project|project/i.test(e.message));
+    if (scopeErr) {
+      throw new Error(
+        "GitHub CLI token is missing 'project' scope required to inspect/create GitHub Projects v2 boards. Run: gh auth refresh -h github.com -s project"
+      );
+    }
+    throw new Error(`Failed querying ProjectsV2: ${listRes.errors.map((e) => e.message).join('; ') || listRes.stderr}`);
+  }
+
+  const repoProjects = (listRes.data.repository?.projectsV2?.nodes || []).filter((p) => p && !p.closed);
+  const ownerProjects = (listRes.data[ownerField]?.projectsV2?.nodes || []).filter((p) => p && !p.closed);
+
+  let chosen = null;
+  let createdNew = false;
+
+  if (projectNumber) {
+    chosen = repoProjects.find((p) => p.number === projectNumber) || ownerProjects.find((p) => p.number === projectNumber);
+    if (!chosen) throw new Error(`GitHub Project #${projectNumber} not found under ${ownerLogin}.`);
+  } else if (projectTitle) {
+    chosen =
+      repoProjects.find((p) => p.title.toLowerCase() === projectTitle.toLowerCase()) ||
+      ownerProjects.find((p) => p.title.toLowerCase() === projectTitle.toLowerCase());
+  } else if (repoProjects.length > 0) {
+    chosen = repoProjects[0];
+  } else {
+    const candidateNames = [repoMeta.name, milestoneTitle].filter(Boolean).map((s) => s.toLowerCase());
+    chosen = ownerProjects.find((p) =>
+      candidateNames.some((c) => p.title.toLowerCase() === c || p.title.toLowerCase().includes(repoMeta.name.toLowerCase()))
+    );
+  }
+
+  if (chosen) {
+    const isLinked = repoProjects.some((p) => p.id === chosen.id);
+    if (!isLinked) {
+      graphql(
+        `mutation($projectId: ID!, $repositoryId: ID!) {
+          linkProjectV2ToRepository(input: { projectId: $projectId, repositoryId: $repositoryId }) {
+            projectV2 { id }
+          }
+        }`,
+        { projectId: chosen.id, repositoryId: repoMeta.id },
+        { allowFail: true }
+      );
+    }
+  } else {
+    const newTitle = projectTitle || milestoneTitle || `${repoMeta.name} Roadmap`;
+    const created = graphql(
+      `mutation($ownerId: ID!, $repositoryId: ID!, $title: String!) {
+        createProjectV2(input: { ownerId: $ownerId, repositoryId: $repositoryId, title: $title }) {
+          projectV2 { id number title url }
+        }
+      }`,
+      { ownerId: repoMeta.owner.id, repositoryId: repoMeta.id, title: newTitle }
+    );
+    chosen = created.data.createProjectV2.projectV2;
+    createdNew = true;
+  }
+
+  let board = fetchProjectStatusField(chosen.id);
+  if (createdNew && board?.field?.id) {
+    graphql(
+      `mutation($fieldId: ID!, $options: [ProjectV2SingleSelectFieldOptionInput!]!) {
+        updateProjectV2Field(input: { fieldId: $fieldId, singleSelectOptions: $options }) {
+          projectV2Field { ... on ProjectV2SingleSelectField { id } }
+        }
+      }`,
+      { fieldId: board.field.id, options: KANBAN_OPTIONS },
+      { allowFail: true }
+    );
+    board = fetchProjectStatusField(chosen.id);
+  }
+
+  return {
+    id: board.id,
+    number: board.number,
+    title: board.title,
+    url: board.url,
+    createdNew,
+    statusField: board.field || null,
+  };
+}
+
+function addIssueToProject(board, issueNodeId, targetColumn) {
+  if (!board || !issueNodeId) return;
+  const added = graphql(
+    `mutation($projectId: ID!, $contentId: ID!) {
+      addProjectV2ItemById(input: { projectId: $projectId, contentId: $contentId }) {
+        item { id }
+      }
+    }`,
+    { projectId: board.id, contentId: issueNodeId }
+  );
+  const itemId = added.data?.addProjectV2ItemById?.item?.id;
+  if (itemId && board.statusField?.id && Array.isArray(board.statusField.options)) {
+    const prefs =
+      targetColumn === 'Ready'
+        ? ['Ready', 'Todo', 'To Do', 'Backlog']
+        : ['Backlog', 'Icebox', 'Blocked', 'Todo', 'To Do'];
+    const opt =
+      prefs.map((n) => board.statusField.options.find((o) => o.name.toLowerCase() === n.toLowerCase())).find(Boolean) ||
+      board.statusField.options[0];
+    if (opt) {
+      graphql(
+        `mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
+          updateProjectV2ItemFieldValue(
+            input: {
+              projectId: $projectId
+              itemId: $itemId
+              fieldId: $fieldId
+              value: { singleSelectOptionId: $optionId }
+            }
+          ) {
+            projectV2Item { id }
+          }
+        }`,
+        { projectId: board.id, itemId, fieldId: board.statusField.id, optionId: opt.id },
+        { allowFail: true }
+      );
+    }
+  }
+}
+
+function substituteKeys(text, keyMap) {
+  let out = text;
+  for (const [k, v] of keyMap.entries()) {
+    const num = typeof v === 'object' ? v.number : v;
+    out = out.replace(new RegExp(`\\{\\{\\s*${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\}\\}`, 'g'), `#${num}`);
+  }
+  return out;
+}
+
+function validatePortableText(label, text, knownKeys) {
+  if (/file:\/\//i.test(text)) {
+    throw new Error(`${label} contains a "file://" URI. Use repo-relative paths instead of local file:// links.`);
+  }
+  if (/(?:^|[\s(`"'])[a-zA-Z]:[\\/]/.test(text) || /(?:^|[\s(`"'])\/Users\//.test(text)) {
+    throw new Error(`${label} contains an OS-specific absolute path. Use repo-relative paths only.`);
+  }
+  const tokens = text.match(/\{\{([^}]+)\}\}/g) || [];
+  for (const raw of tokens) {
+    const k = raw.slice(2, -2).trim();
+    if (!knownKeys.has(k)) {
+      throw new Error(`${label} contains unknown placeholder "${raw}" (known ticket keys: ${[...knownKeys].join(', ')}).`);
+    }
+  }
 }
 
 function validateAndTopoSort(tickets, { allowLarge }) {
@@ -87,6 +386,14 @@ function validateAndTopoSort(tickets, { allowLarge }) {
       }
     }
     byKey.set(t.key, t);
+  }
+
+  const knownKeys = new Set(byKey.keys());
+  for (const t of tickets) {
+    const sample = t.bodyFile
+      ? fs.readFileSync(t.bodyFile, 'utf8')
+      : t.body || [t.whatToBuild, ...(t.acceptanceCriteria || []), ...(t.references || []), ...(t.definitionOfDone || [])].join('\n');
+    validatePortableText(`Ticket ${t.key}`, sample, knownKeys);
   }
 
   const inDeg = new Map();
@@ -127,11 +434,8 @@ function validateAndTopoSort(tickets, { allowLarge }) {
 
 function renderTicketBody(ticket, parentNum, resolvedBlockers, keyMap) {
   if (ticket.bodyFile || ticket.body) {
-    let raw = ticket.bodyFile ? fs.readFileSync(ticket.bodyFile, 'utf8') : ticket.body;
-    for (const [k, v] of keyMap.entries()) {
-      raw = raw.replaceAll(`{{${k}}}`, `#${v.number}`);
-    }
-    return raw;
+    const raw = ticket.bodyFile ? fs.readFileSync(ticket.bodyFile, 'utf8') : ticket.body;
+    return substituteKeys(raw, keyMap);
   }
 
   const ac = ticket.acceptanceCriteria.map((c) => `- [ ] ${String(c).replace(/^- \[[ x]\]\s*/i, '')}`).join('\n');
@@ -149,7 +453,7 @@ function renderTicketBody(ticket, parentNum, resolvedBlockers, keyMap) {
         ];
   const dod = dodList.map((d) => `- [ ] ${String(d).replace(/^- \[[ x]\]\s*/i, '')}`).join('\n');
 
-  let text = [
+  const text = [
     '## Parent',
     `#${parentNum}`,
     '',
@@ -170,68 +474,23 @@ function renderTicketBody(ticket, parentNum, resolvedBlockers, keyMap) {
     '',
   ].join('\n');
 
-  for (const [k, v] of keyMap.entries()) {
-    text = text.replaceAll(`{{${k}}}`, `#${v.number}`);
-  }
-  return text;
-}
-
-function trySyncProject(owner, projectNumber, issueUrl, targetStatus) {
-  if (!projectNumber) return { synced: false, warning: null };
-  const addRes = gh(['project', 'item-add', String(projectNumber), '--owner', owner, '--url', issueUrl, '--format', 'json'], {
-    allowFail: true,
-  });
-  if (!addRes.ok) {
-    if (/read:project|project/i.test(addRes.stderr)) {
-      return {
-        synced: false,
-        warning: "GitHub token lacks 'project' scope for Projects v2 board sync. Run: gh auth refresh -s project",
-      };
-    }
-    return { synced: false, warning: `Project item-add skipped: ${addRes.stderr}` };
-  }
-  let itemId = null;
-  try {
-    itemId = JSON.parse(addRes.stdout).id;
-  } catch {}
-  const fieldsRes = gh(['project', 'field-list', String(projectNumber), '--owner', owner, '--format', 'json'], { allowFail: true });
-  if (fieldsRes.ok && itemId) {
-    try {
-      const { fields } = JSON.parse(fieldsRes.stdout);
-      const statusField = (fields || []).find((f) => f.name === 'Status' && Array.isArray(f.options));
-      const projRes = gh(['project', 'view', String(projectNumber), '--owner', owner, '--format', 'json'], { allowFail: true });
-      const projectId = projRes.ok ? JSON.parse(projRes.stdout).id : null;
-      if (statusField && projectId) {
-        const candidates = targetStatus === 'Ready' ? ['Ready', 'Todo', 'Backlog'] : ['Backlog', 'Todo'];
-        const opt = candidates.map((n) => statusField.options.find((o) => o.name.toLowerCase() === n.toLowerCase())).find(Boolean);
-        if (opt) {
-          gh(
-            [
-              'project',
-              'item-edit',
-              '--project-id',
-              projectId,
-              '--id',
-              itemId,
-              '--field-id',
-              statusField.id,
-              '--single-select-option-id',
-              opt.id,
-            ],
-            { allowFail: true }
-          );
-        }
-      }
-    } catch {}
-  }
-  return { synced: true, warning: null };
+  return substituteKeys(text, keyMap);
 }
 
 function main() {
   const args = parseArgs(process.argv);
+
+  if (args.discoverSpecs) {
+    const repoFullName = args.repo || JSON.parse(gh(['repo', 'view', '--json', 'nameWithOwner']).stdout).nameWithOwner;
+    const [owner, repoName] = repoFullName.split('/');
+    const specs = discoverOpenSpecs(owner, repoName);
+    console.log(JSON.stringify({ repo: repoFullName, openUndecomposedSpecs: specs }, null, 2));
+    return;
+  }
+
   if (!args.manifest) {
     console.error(
-      'Usage: node publish-tickets.mjs --manifest <path.json> [--repo owner/name] [--project N] [--assign login] [--allow-large] [--dry-run]'
+      'Usage: node publish-tickets.mjs (--manifest <path.json> | --discover-specs) [--repo owner/name] [--project N] [--project-title Title] [--skip-project] [--assign login] [--allow-large] [--dry-run]'
     );
     process.exit(1);
   }
@@ -245,8 +504,10 @@ function main() {
 
   if (args.dryRun) {
     const simMap = new Map();
-    const rendered = [];
     ordered.forEach((t, idx) => {
+      simMap.set(t.key, { number: 100 + idx + 1, title: t.title });
+    });
+    const rendered = ordered.map((t, idx) => {
       const simNum = 100 + idx + 1;
       const parentNum = Number(String(t.parentIssue).replace(/^#/, ''));
       const blockers = (t.blockedBy || []).map((dep) => {
@@ -256,31 +517,37 @@ function main() {
       });
       const body = renderTicketBody(t, parentNum, blockers, simMap);
       const labels = [
-        `type:${t.type || 'feature'}`,
         `priority:${t.priority || 'p1'}`,
         `size:${t._size}`,
-        blockers.length === 0 ? 'status:ready' : 'status:backlog',
         'ready-for-agent',
         ...(t.areas || []).map((a) => (a.startsWith('area:') ? a : `area:${a}`)),
         ...(t.feature ? [`feature:${slugify(t.feature)}`] : []),
       ];
-      const rec = {
+      return {
         key: t.key,
         simulatedNumber: simNum,
         parentIssue: `#${parentNum}`,
         title: t.title,
+        nativeIssueType: normalizeTicketIssueTypeName(t.issueType || t.type),
+        projectStatus: blockers.length === 0 ? 'Ready' : 'Backlog',
         labels: [...new Set(labels)],
         blockedBy: blockers.map((b) => `#${b.number}`),
         isImmediateFrontier: blockers.length === 0,
         body,
       };
-      simMap.set(t.key, { number: simNum, title: t.title });
-      rendered.push(rec);
     });
     console.log(
       JSON.stringify(
         {
           dryRun: true,
+          projectPlan: args.skipProject
+            ? 'skipped'
+            : {
+                targetProjectNumber: args.project || manifest.project || 'auto-discover-or-create',
+                fallbackTitle: args.projectTitle || manifest.projectTitle || manifest.milestone || '<repo> Roadmap',
+                kanbanColumns: KANBAN_OPTIONS.map((o) => o.name),
+              },
+          labelsToEnsure: [...BASE_LABELS.map(([n]) => n), ...featureLabels],
           topologicalOrder: rendered.map((r) => r.key),
           frontier: rendered.filter((r) => r.isImmediateFrontier).map((r) => ({ key: r.key, title: r.title })),
           tickets: rendered,
@@ -292,25 +559,51 @@ function main() {
     return;
   }
 
-  const repoInfo = args.repo
-    ? { nameWithOwner: args.repo, hasIssuesEnabled: true }
-    : JSON.parse(gh(['repo', 'view', '--json', 'nameWithOwner,hasIssuesEnabled']).stdout);
-  if (!repoInfo.hasIssuesEnabled) throw new Error(`GitHub Issues are disabled on ${repoInfo.nameWithOwner}.`);
-  const repo = repoInfo.nameWithOwner;
-  const owner = repo.split('/')[0];
-
-  for (const [name, color, desc] of BASE_LABELS) {
-    gh(['label', 'create', name, '--repo', repo, '--color', color, '--description', desc, '--force']);
-  }
-  for (const fl of featureLabels) {
-    gh(['label', 'create', fl, '--repo', repo, '--color', 'BFDADC', '--description', 'Feature capability group', '--force']);
-  }
+  const repoFullName = args.repo || JSON.parse(gh(['repo', 'view', '--json', 'nameWithOwner']).stdout).nameWithOwner;
+  const [owner, repoName] = repoFullName.split('/');
+  const repoMeta = fetchRepoMetadata(owner, repoName);
 
   const parentCache = new Map();
+  const uniqueParents = [...new Set(ordered.map((t) => Number(String(t.parentIssue).replace(/^#/, ''))))];
+  for (const pNum of uniqueParents) {
+    const pJson = JSON.parse(gh(['api', `/repos/${repoFullName}/issues/${pNum}`]).stdout);
+    parentCache.set(pNum, {
+      number: pJson.number,
+      id: pJson.id,
+      nodeId: pJson.node_id,
+      title: pJson.title,
+      milestoneTitle: pJson.milestone ? pJson.milestone.title : null,
+    });
+  }
+
+  const inferredMilestone = manifest.milestone || [...parentCache.values()].map((p) => p.milestoneTitle).find(Boolean) || null;
+  const projectBoard = args.skipProject
+    ? null
+    : ensureProjectBoard(repoMeta, {
+        projectNumber: args.project || manifest.project || null,
+        projectTitle: args.projectTitle || manifest.projectTitle || null,
+        milestoneTitle: inferredMilestone,
+      });
+
+  // Ensure Parent Specs are also present on the Project board
+  if (projectBoard) {
+    for (const p of parentCache.values()) {
+      addIssueToProject(projectBoard, p.nodeId, 'Ready');
+    }
+  }
+
+  for (const [name, color, desc] of BASE_LABELS) {
+    gh(['label', 'create', name, '--repo', repoFullName, '--color', color, '--description', desc, '--force']);
+  }
+  for (const fl of featureLabels) {
+    gh(['label', 'create', fl, '--repo', repoFullName, '--color', 'BFDADC', '--description', 'Feature capability group', '--force']);
+  }
+
   const externalCache = new Map();
   const createdByKey = new Map();
+  const postedBodyByKey = new Map();
+  const resolvedBlockersByKey = new Map();
   const createdList = [];
-  let projectSyncWarning = null;
   const subIssueWarnings = [];
   const dependencyWarnings = [];
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-tickets-'));
@@ -318,15 +611,6 @@ function main() {
   try {
     for (const t of ordered) {
       const parentNum = Number(String(t.parentIssue).replace(/^#/, ''));
-      if (!parentCache.has(parentNum)) {
-        const pJson = JSON.parse(gh(['api', `/repos/${repo}/issues/${parentNum}`]).stdout);
-        parentCache.set(parentNum, {
-          number: pJson.number,
-          id: pJson.id,
-          title: pJson.title,
-          milestoneTitle: pJson.milestone ? pJson.milestone.title : null,
-        });
-      }
       const parentInfo = parentCache.get(parentNum);
 
       const blockers = [];
@@ -337,7 +621,7 @@ function main() {
         } else {
           const extNum = Number(dep.replace(/^#/, ''));
           if (!externalCache.has(extNum)) {
-            const eJson = JSON.parse(gh(['api', `/repos/${repo}/issues/${extNum}`]).stdout);
+            const eJson = JSON.parse(gh(['api', `/repos/${repoFullName}/issues/${extNum}`]).stdout);
             externalCache.set(extNum, {
               number: eJson.number,
               id: eJson.id,
@@ -355,17 +639,15 @@ function main() {
       fs.writeFileSync(bodyPath, body, 'utf8');
 
       const labels = [
-        `type:${t.type || 'feature'}`,
         `priority:${t.priority || 'p1'}`,
         `size:${t._size}`,
-        openBlockers.length === 0 ? 'status:ready' : 'status:backlog',
         'ready-for-agent',
         ...(t.areas || []).map((a) => (a.startsWith('area:') ? a : `area:${a}`)),
         ...(t.feature ? [`feature:${slugify(t.feature)}`] : []),
       ];
 
       const milestoneTitle = t.milestone || manifest.milestone || parentInfo.milestoneTitle;
-      const createArgs = ['issue', 'create', '--repo', repo, '--title', t.title, '--body-file', bodyPath];
+      const createArgs = ['issue', 'create', '--repo', repoFullName, '--title', t.title, '--body-file', bodyPath];
       for (const l of new Set(labels)) createArgs.push('--label', l);
       if (milestoneTitle) createArgs.push('--milestone', milestoneTitle);
       if (args.assign || t.assign) createArgs.push('--assignee', args.assign || t.assign);
@@ -374,10 +656,15 @@ function main() {
       const numMatch = url.match(/\/issues\/(\d+)$/);
       if (!numMatch) throw new Error(`Could not parse issue number from gh output: ${url}`);
       const number = Number(numMatch[1]);
-      const issueJson = JSON.parse(gh(['api', `/repos/${repo}/issues/${number}`]).stdout);
+      const issueJson = JSON.parse(gh(['api', `/repos/${repoFullName}/issues/${number}`]).stdout);
+
+      const resolvedType = resolveTicketIssueType(repoMeta.issueTypes, t.issueType || t.type);
+      if (resolvedType) {
+        setIssueType(issueJson.node_id, resolvedType.id);
+      }
 
       const subRes = gh(
-        ['api', '--method', 'POST', `/repos/${repo}/issues/${parentNum}/sub_issues`, '-F', `sub_issue_id=${issueJson.id}`],
+        ['api', '--method', 'POST', `/repos/${repoFullName}/issues/${parentNum}/sub_issues`, '-F', `sub_issue_id=${issueJson.id}`],
         { allowFail: true }
       );
       if (!subRes.ok) {
@@ -386,7 +673,7 @@ function main() {
 
       for (const b of blockers) {
         const depRes = gh(
-          ['api', '--method', 'POST', `/repos/${repo}/issues/${number}/dependencies/blocked_by`, '-F', `issue_id=${b.id}`],
+          ['api', '--method', 'POST', `/repos/${repoFullName}/issues/${number}/dependencies/blocked_by`, '-F', `issue_id=${b.id}`],
           { allowFail: true }
         );
         if (!depRes.ok) {
@@ -394,15 +681,18 @@ function main() {
         }
       }
 
-      if (args.project || manifest.project) {
-        const sync = trySyncProject(owner, args.project || manifest.project, url, openBlockers.length === 0 ? 'Ready' : 'Backlog');
-        if (sync.warning && !projectSyncWarning) projectSyncWarning = sync.warning;
+      const targetColumn = openBlockers.length === 0 ? 'Ready' : 'Backlog';
+      if (projectBoard) {
+        addIssueToProject(projectBoard, issueJson.node_id, targetColumn);
       }
 
       const rec = {
         key: t.key,
         number,
         id: issueJson.id,
+        nodeId: issueJson.node_id,
+        issueType: resolvedType ? resolvedType.name : null,
+        projectStatus: projectBoard ? targetColumn : null,
         parentIssue: `#${parentNum}`,
         title: t.title,
         url,
@@ -411,8 +701,24 @@ function main() {
         isImmediateFrontier: openBlockers.length === 0,
         state: 'open',
       };
+      postedBodyByKey.set(t.key, body);
+      resolvedBlockersByKey.set(t.key, blockers);
       createdByKey.set(t.key, rec);
       createdList.push(rec);
+    }
+
+    for (const t of ordered) {
+      const parentNum = Number(String(t.parentIssue).replace(/^#/, ''));
+      const finalBody = renderTicketBody(t, parentNum, resolvedBlockersByKey.get(t.key), createdByKey);
+      if (/\{\{[^}]+\}\}/.test(finalBody)) {
+        throw new Error(`Ticket ${t.key} (#${createdByKey.get(t.key).number}) still contains unresolved placeholders.`);
+      }
+      if (finalBody !== postedBodyByKey.get(t.key)) {
+        const rec = createdByKey.get(t.key);
+        const editPath = path.join(tmpDir, `${t.key}-reconciled.md`);
+        fs.writeFileSync(editPath, finalBody, 'utf8');
+        gh(['issue', 'edit', String(rec.number), '--repo', repoFullName, '--body-file', editPath]);
+      }
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -421,13 +727,20 @@ function main() {
   console.log(
     JSON.stringify(
       {
-        repo,
+        repo: repoFullName,
+        project: projectBoard
+          ? {
+              number: projectBoard.number,
+              title: projectBoard.title,
+              url: projectBoard.url,
+              createdNew: projectBoard.createdNew,
+            }
+          : null,
         createdCount: createdList.length,
         frontier: createdList.filter((c) => c.isImmediateFrontier),
         blocked: createdList.filter((c) => !c.isImmediateFrontier),
         subIssueWarnings,
         dependencyWarnings,
-        projectSyncWarning,
       },
       null,
       2

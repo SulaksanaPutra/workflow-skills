@@ -1,27 +1,32 @@
 ---
 name: to-tickets
-description: "Break 1-to-N GitHub Spec Issues in a Milestone (or a single Spec Issue) into small, single-context vertical-slice sub-issues in one run, wiring native GitHub sub-issues, native blocked_by dependencies, standardized labels, and optional Projects v2 Kanban status."
+description: "Break 1-to-N GitHub Spec Issues in a Milestone (or a single Spec Issue) into small, single-context vertical-slice sub-issues in one run, using native GitHub Issue Types, native sub-issues, native blocked_by dependencies, and automatic GitHub Projects v2 Kanban creation/sync."
 disable-model-invocation: true
 ---
 
 # To Tickets
 
-Break **one or all open GitHub Spec Issues** in a batch/Milestone into **tracer-bullet vertical-slice sub-issues** in a **single session**—complete with native GitHub Sub-Issue hierarchy, native `blocked_by` edges (both intra-spec and cross-spec), standardized Kanban/triage labels, and an immediate execution frontier.
+Break **one or all open GitHub Spec Issues** in a batch/Milestone into **tracer-bullet vertical-slice sub-issues** in a **single session**—complete with **native GitHub Issue Types** (`Task` / `Bug`), native GitHub Sub-Issue hierarchy, native `blocked_by` edges (intra-spec and cross-spec), and automatic **GitHub Projects v2** Kanban board attachment/creation.
 
 ## Position & Core Principle
 
 `/grill-with-docs` → `/ui-contract` → `/to-spec` → **`/to-tickets`**
 
-- **One run covers the whole Milestone:** Never force the user to open separate sessions per Spec Issue. Unless the user targets a single issue (e.g., `/to-tickets #22`), discover all open `type:spec` issues in the active Milestone/repo lacking sub-issues and process them together.
+- **One run covers the whole Milestone:** Never force the user to open separate sessions per Spec Issue. Unless the user targets a single issue (e.g., `/to-tickets #22`), discover all open root Spec Issues in the active Milestone/repo lacking sub-issues and process them together.
+- **Native GitHub primitives over label clutter:** Use native GitHub Issue Types (`Task`, `Bug`, `Feature`) instead of custom `type:*` labels, and native GitHub Projects v2 `Status` (`Backlog`, `Ready`, `In Progress`, `In Review`, `Done`) instead of stale `status:*` labels.
 - **GitHub-only, zero `.scratch/`:** Every ticket is published directly as a GitHub sub-issue under its Parent Spec Issue. Never create `.scratch/.../issues/*.md` files.
 
 ## Process
 
-### 1. Discover Target Spec Issues & Governing Docs
-1. Identify target Spec Issue(s):
+### 1. Discover Target Spec Issues, Auth Scope & Governing Docs
+1. Check `gh auth status` upfront: if the token lacks `project` (`read:project` / `project`) scope required to list, create, and update GitHub Projects v2 boards, prompt the user to run `gh auth refresh -h github.com -s project` before publishing (unless `--skip-project` was explicitly requested).
+2. Identify target Spec Issue(s):
    - Explicit argument (`/to-tickets #22` or Milestone name): fetch those Spec Issue bodies via `gh issue view <num> --json number,title,body,milestone,labels`.
-   - No argument: query open `type:spec` issues via `gh issue list --label "type:spec" --state open --json number,title,body,milestone,labels` and filter to those not yet decomposed.
-2. Read the repository's permanent source-of-truth docs:
+   - No argument: run the bundled discovery command to list all open root Spec Issues that do not yet have sub-issues:
+     ```bash
+     node "<skill-dir>/scripts/publish-tickets.mjs" --discover-specs
+     ```
+3. Read the repository's permanent source-of-truth docs:
    - `docs/ui-contract.md` (when present) and referenced visual prototype paths (`.stitch/*`, `mockups/*`, `DESIGN.md`)
    - `docs/domain-model.md`, `docs/glossary.md`, and `docs/adr/*`
 
@@ -43,7 +48,7 @@ Merge the per-spec drafts in the orchestrator and verify cross-cutting edges tha
 
 ### 4. Unified Review Gate (One Approval for the Entire Batch)
 Present **one consolidated plan** grouped by Parent Spec Issue (`Spec #22: <Title>`), showing for every proposed ticket:
-- **Key** (`S1-T1`, `S1-T2`, `S2-T1`, …), **Title**, **Size** (`S` | `M`), **Priority** (`p0` | `p1` | `p2`), and **Areas** (`ui`, `api`, `db`, `infra`)
+- **Key** (`S1-T1`, `S1-T2`, `S2-T1`, …), **Title**, **Issue Type** (`Task` | `Bug`), **Size** (`S` | `M`), **Priority** (`p0` | `p1` | `p2`), and **Areas** (`ui`, `api`, `db`, `infra`)
 - **Blocked by:** exact symbolic keys (`S1-T1`, `S1-T2`) or `None (immediate frontier)`
 - **What it delivers:** user-observable end-to-end behavior
 
@@ -60,15 +65,15 @@ Once approved, write the structured ticket manifest to a temporary file (e.g., O
 node "<skill-dir>/scripts/publish-tickets.mjs" --manifest "<temp-manifest.json>"
 ```
 
-*(Use `--dry-run` first if verifying DAG order and rendered Markdown; pass `--project <number>` if syncing a specific GitHub Project v2 board; leave tickets unassigned by default unless the user explicitly passes `--assign`.)*
+*(Use `--dry-run` first if verifying DAG order and rendered Markdown; pass `--project <number>` to target a specific Project v2 board; leave tickets unassigned by default unless the user explicitly passes `--assign`.)*
 
 The script deterministically:
-1. Rejects `size:L` slices (unless `--allow-large` was explicitly approved) and validates that `blockedBy` is a valid DAG with zero cycles.
-2. Ensures all standardized GitHub labels exist (`type:*`, `area:*`, `priority:*`, `size:*`, `status:*`, `ready-for-agent`, `needs-human`, `feature:<slug>`).
-3. Publishes tickets in **topological order** across all specs, resolving symbolic keys (`S1-T1`) into real `#<issue>` numbers inside every ticket body and inheriting each Parent Spec's Milestone.
-4. Sets Kanban labels (`status:ready` for the unblocked frontier, `status:backlog` for blocked tickets) + `ready-for-agent`.
+1. Rejects `size:L` slices (unless `--allow-large` was explicitly approved), rejects `file://` URIs and OS-absolute paths, and validates that `blockedBy` is a valid DAG with zero cycles.
+2. Discovers an existing open **GitHub Project v2** board linked to the repository (or matching owner-level project and links it), or **creates and links a new Project v2 board** with Kanban `Status` options (`Backlog`, `Ready`, `In Progress`, `In Review`, `Done`) when none exists.
+3. Ensures clean metadata labels (`area:*`, `priority:*`, `size:*`, `ready-for-agent`, `needs-human`, `feature:<slug>`)—never creating custom `type:*` or `status:*` labels.
+4. Publishes tickets in **topological order** across all specs, sets each ticket's **native GitHub Issue Type** (`Task` by default, or `Bug` / `Feature`), resolves both upstream and forward `{{S*-T*}}` placeholders into real `#<issue>` numbers, and inherits each Parent Spec's Milestone.
 5. Attaches **native GitHub Sub-Issue** links (`POST .../issues/{spec}/sub_issues`) and **native `blocked_by` Issue Dependencies** (`POST .../issues/{ticket}/dependencies/blocked_by`).
-6. Syncs to GitHub Projects v2 (`Ready` vs `Backlog`) when configured and authorized, without failing if `project` scope is absent.
+6. Adds every ticket to the **GitHub Project v2** board with `Status = Ready` for the unblocked frontier and `Status = Backlog` for blocked tickets.
 7. Do **not** close or rewrite the Parent Spec Issue prose.
 
 ## Ticket Issue Body Format (Rendered by `publish-tickets.mjs`)
@@ -99,18 +104,19 @@ End-to-end user-observable behavior this slice delivers (using `docs/glossary.md
 
 ### Content Guardrails
 - **Every ticket carries `References`:** Include repo-relative prototype, `docs/ui-contract.md`, `docs/domain-model.md`, `docs/glossary.md`, ADR, and Parent Spec `#N` references on **every** ticket (foundation, modals, backend/API, cross-cutting settings, and E2E—not just 1-to-1 page tickets) so fresh workers never drift from product expectations.
-- **No implementation file paths (`src/...`):** Codebase paths shift as upstream slices land; reference domain modules/concepts and governing `docs/` / prototype files instead.
+- **No `file:///` URIs or implementation file paths (`src/...`):** Never copy IDE chat `file:///...` links or OS-specific absolute paths (`C:\...`, `d:/...`) into issue bodies (`publish-tickets.mjs` rejects them). Avoid `src/...` paths that shift as upstream slices land; reference domain modules/concepts and governing repo-relative `docs/` / prototype files instead.
 
 ## Manifest Schema for `scripts/publish-tickets.mjs`
 
 ```json
 {
+  "projectTitle": "Product Roadmap",
   "tickets": [
     {
       "key": "S1-T1",
       "parentIssue": 22,
       "title": "Bootstrap core ledger schema and seed fixtures",
-      "type": "feature",
+      "issueType": "Task",
       "feature": "foundation",
       "priority": "p0",
       "size": "S",
@@ -134,5 +140,5 @@ End-to-end user-observable behavior this slice delivers (using `docs/glossary.md
 
 ## Handoff & Frontier Execution
 Delete the temporary manifest file and report:
-1. Published sub-issues grouped under each Parent Spec Issue.
-2. The **Immediate Execution Frontier** (all `status:ready` tickets with zero open blockers that `opencode-orchestrator` or subagents can execute immediately—in parallel `--worktree` waves when touching disjoint file sets).
+1. GitHub Project v2 board URL and published sub-issues grouped under each Parent Spec Issue.
+2. The **Immediate Execution Frontier** (all `Ready` tickets with zero open blockers that `opencode-orchestrator` or subagents can execute immediately—in parallel `--worktree` waves when touching disjoint file sets).

@@ -52,8 +52,8 @@ As decisions lock in (either progressively across rounds or immediately once cor
    - When a later batch changes an earlier architectural choice, write a new ADR and update the prior ADR's status to `Superseded by ADR-NNNN` rather than leaving contradictory open questions in old files.
 
 ### Artifact Hygiene Rules
-- Use **repo-relative paths** (e.g., `.stitch/dashboard.png`, `docs/adr/0001-auth.md`)—never machine-specific absolute paths.
-- Never reference per-batch Spec Issues, Ticket numbers, or scratch directories inside `docs/`.
+- **Repo-relative paths only (no `file:///` URIs):** IDE chat instructions often require `[name](file:///...)` links in *chat replies*, which break on GitHub and other developers' machines. Inside repository `docs/*.md` files, never write `file://` URIs or OS-specific absolute paths (`C:\...`, `d:/...`, `/Users/...`)—use repo-relative paths such as `` `.stitch/dashboard.png` `` or `docs/adr/0001-auth.md`.
+- **Zero batch/tracker leakage:** Never reference per-batch Spec Issues, Ticket numbers, or scratch directories inside `docs/`.
 
 ### 5. Handoff
 Once the interview concludes and `docs/glossary.md`, `docs/domain-model.md`, and `docs/adr/*` are written:

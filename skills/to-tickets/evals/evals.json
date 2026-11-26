@@ -4,14 +4,14 @@
     {
       "id": 1,
       "prompt": "/to-tickets - Decompose all 4 open Spec Issues (#10 Foundation, #11 Orders & Modals, #12 Fulfillment & Balances, #13 Preferences & E2E) in Milestone 'v1.0 Core' into GitHub tickets.",
-      "expected_output": "Processes all 4 Spec Issues in a single session (using parallel read-only per-spec drafting), enforces size:S/size:M vertical slices (splitting any oversized epic), wires both intra-spec and cross-spec Blocked by edges, presents one consolidated breakdown for approval, and publishes topologically via scripts/publish-tickets.mjs with native sub-issues, native blocked_by links, Kanban status labels, and an immediate execution frontier.",
+      "expected_output": "Processes all 4 Spec Issues in a single session (using parallel read-only per-spec drafting), enforces size:S/size:M vertical slices, wires both intra-spec and cross-spec Blocked by edges, presents one consolidated breakdown for approval, and publishes topologically via scripts/publish-tickets.mjs using native GitHub Issue Types (Task/Bug, no custom type:* labels), native sub-issues, native blocked_by links, and automatic GitHub Projects v2 board discovery/creation.",
       "files": [],
       "assertions": [
         "Handles all 4 Spec Issues in one unified run without asking for separate sessions",
         "Keeps every slice single-context (size:S or size:M) and wires cross-spec Blocked by edges (Foundation -> features -> cross-cutting preferences/E2E)",
-        "Includes repo-relative References (docs/ui-contract.md section, exact prototype PNG/HTML, Parent Spec #N, domain-model, glossary, ADRs) on every ticket including modals, settings, and E2E",
-        "Presents one consolidated review table for approval before publishing",
-        "Publishes via scripts/publish-tickets.mjs with zero .scratch/ local files and zero stale src/... implementation paths"
+        "Uses native GitHub Issue Types (Task/Bug) instead of custom type:* labels and adds all items to an existing or newly created GitHub Project v2 board (Ready vs Backlog)",
+        "Includes repo-relative References (zero file:// URIs or stale src/... paths) on every ticket including modals, settings, and E2E",
+        "Presents one consolidated review table for approval before publishing"
       ]
     }
   ]

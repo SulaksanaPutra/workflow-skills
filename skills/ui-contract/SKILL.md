@@ -84,8 +84,9 @@ Write or incrementally update `docs/ui-contract.md` using this structure:
 ```
 
 ### Strict One-Way Reference Guardrails
-- **Repo-relative paths only:** Always write `.stitch/...`, `mockups/...`, `docs/adr/...`—never OS-specific absolute paths (`C:\...`, `/Users/...`).
+- **Repo-relative paths only (never `file:///` URIs):** IDE chat prompts often instruct agents to format *chat* file links with `file:///...` schemes and local drive letters (`d:/...`, `C:\...`, `/Users/...`). Never copy `file://` links or absolute paths into `docs/ui-contract.md`—they break on GitHub and on every other developer's machine. Always write plain repo-relative code spans (e.g., `` `.stitch/dashboard.png` ``, `` `docs/adr/0001-tokens.md` ``) or repo-relative links.
 - **Zero ephemeral or per-batch references:** Never write `.scratch/` paths, `Governing Spec` headers, GitHub Spec Issue numbers (`#22`), Ticket numbers, or an `Owner Ticket` column inside `docs/ui-contract.md`. Batch ownership belongs in `/to-spec` and `/to-tickets`.
+- **Post-write sanity check:** After writing or editing `docs/ui-contract.md`, verify it contains zero `file://` schemes, zero drive-letter/home paths, and zero `.scratch` or issue-number links.
 - **Incremental delta updates:** When new screens or features arrive in later milestones, update `docs/ui-contract.md` incrementally (add/revise only affected primitives, shell items, and screen checklists) while preserving existing shipped sections.
 
 ## Handoff
