@@ -52,6 +52,7 @@ For each wave in order:
 2. **Implement (Worker Subagent):**
    - Pass the `ticketFile` path so the Worker reads the **verbatim** ticket and `References` (never paraphrase requirements).
    - If the ticket adds or modifies database migrations and the repository defines a migration command (e.g., `db:push` or equivalent), apply pending migrations to the linked dev/test database before running E2E.
+   - Ensure E2E tests are idempotent and clean up all test-created records and test users in teardown (`afterAll` / `globalTeardown`) so live dev/staging databases do not accumulate orphaned test data.
    - For `area:ui` tickets, the Worker runs live desktop (`1280x800`) + mobile (`375x812`) Playwright checks and saves screenshots to `.verification/screenshots/`.
 3. **Blind Review Gate (`references/reviewer-gate.md`):**
    - Read [`references/reviewer-gate.md`](./references/reviewer-gate.md) and dispatch a fresh Antigravity Reviewer subagent with **zero Worker report** in context.
