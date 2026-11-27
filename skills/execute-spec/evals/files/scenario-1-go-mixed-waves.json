@@ -1,0 +1,58 @@
+{
+  "repo": "acme/order-service",
+  "language": "Go 1.24",
+  "defaultBranch": "main",
+  "projectBoard": {
+    "title": "Order Platform Roadmap",
+    "columns": ["Backlog", "Ready", "In Progress", "In Review", "Done"]
+  },
+  "spec": {
+    "number": 40,
+    "title": "Spec: Outbox Event Relay & Retry Policy",
+    "state": "OPEN",
+    "projectStatus": "Ready",
+    "blockedBy": [],
+    "testingSeams": "go test ./... and integration seam in tests/outbox_integration_test.go"
+  },
+  "subIssues": [
+    {
+      "number": 41,
+      "title": "Add outbox_events SQL migration and repository store",
+      "state": "OPEN",
+      "projectStatus": "Ready",
+      "blockedBy": [],
+      "whatToBuild": "Create migrations/004_outbox_events.sql and internal/outbox/store.go with atomic claim/mark-sent queries.",
+      "definitionOfDone": ["go test ./internal/outbox/... passes", "go vet ./... passes"]
+    },
+    {
+      "number": 42,
+      "title": "Implement background polling relay worker with exponential backoff",
+      "state": "OPEN",
+      "projectStatus": "Backlog",
+      "blockedBy": [{ "number": 41, "state": "OPEN" }],
+      "whatToBuild": "Build internal/relay/worker.go and internal/relay/backoff.go consuming internal/outbox.Store.",
+      "definitionOfDone": ["go test ./internal/relay/... passes", "go vet ./... passes"]
+    },
+    {
+      "number": 43,
+      "title": "Implement admin dead-letter HTTP endpoints",
+      "state": "OPEN",
+      "projectStatus": "Backlog",
+      "blockedBy": [{ "number": 41, "state": "OPEN" }],
+      "whatToBuild": "Build internal/http/dlq/handler.go for listing and re-queueing failed outbox rows via internal/outbox.Store.",
+      "definitionOfDone": ["go test ./internal/http/dlq/... passes", "go vet ./... passes"]
+    },
+    {
+      "number": 44,
+      "title": "Wire relay worker and DLQ handler in cmd/server/main.go with end-to-end test",
+      "state": "OPEN",
+      "projectStatus": "Backlog",
+      "blockedBy": [
+        { "number": 42, "state": "OPEN" },
+        { "number": 43, "state": "OPEN" }
+      ],
+      "whatToBuild": "Register background relay worker and DLQ HTTP routes in cmd/server/main.go and add tests/outbox_integration_test.go.",
+      "definitionOfDone": ["go test ./... passes", "go build ./cmd/server passes"]
+    }
+  ]
+}

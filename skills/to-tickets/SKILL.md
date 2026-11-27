@@ -10,7 +10,7 @@ Break **one or all open GitHub Spec Issues** in a batch/Milestone into **tracer-
 
 ## Position & Core Principle
 
-`/grill-with-docs` → `/ui-contract` → `/to-spec` → **`/to-tickets`**
+`/grill-with-docs` → `/ui-contract` → `/to-spec` → **`/to-tickets`** → `/execute-spec`
 
 - **One run covers the whole Milestone:** Never force the user to open separate sessions per Spec Issue. Unless the user targets a single issue (e.g., `/to-tickets #22`), discover all open root Spec Issues in the active Milestone/repo lacking sub-issues and process them together.
 - **Native GitHub primitives over label clutter:** Use native GitHub Issue Types (`Task`, `Bug`, `Feature`) instead of custom `type:*` labels, and native GitHub Projects v2 `Status` (`Backlog`, `Ready`, `In Progress`, `In Review`, `Done`) instead of stale `status:*` labels.
@@ -41,10 +41,10 @@ Break **one or all open GitHub Spec Issues** in a batch/Milestone into **tracer-
 
 ### 3. Wire Intra-Spec & Cross-Spec Blocking Edges
 Merge the per-spec drafts in the orchestrator and verify cross-cutting edges that isolated slicing often misses:
-1. **Foundation First:** Shared UI primitive and App Shell slices block downstream UI feature slices across all sibling specs.
+1. **Foundation First:** Shared UI primitive, App Shell, and (for web UI repos) **Playwright E2E + screenshot harness** slices block downstream UI feature slices across all sibling specs so live browser verification runs from Wave 1 onward.
 2. **Canonical Shared Modals:** Shared create/edit/confirmation modals defined in `docs/ui-contract.md` are built once in their owning slice and reused by downstream slices.
 3. **Global Preferences / Settings Wiring:** Slices persisting cross-cutting preferences (currency, defaults, limits, notification rules) are either **blocked by** their consuming feature slices or paired with a dedicated cross-cutting integration slice blocked by all consumers.
-4. **Interactive + Responsive Verification Gate:** Final E2E verification slices are blocked by the feature slices they exercise and must test live interactions + desktop/mobile viewports without horizontal overflow.
+4. **Interactive + Responsive Verification Gate:** Every `area:ui` slice verifies live interactions, zero horizontal overflow (`scrollWidth <= innerWidth`), and prototype layout parity at desktop (`1280x800`) and mobile (`375x812`) viewports (with screenshots). Cross-spec E2E slices cover full end-to-end journeys across specs.
 
 ### 4. Unified Review Gate (One Approval for the Entire Batch)
 Present **one consolidated plan** grouped by Parent Spec Issue (`Spec #22: <Title>`), showing for every proposed ticket:
@@ -99,6 +99,7 @@ End-to-end user-observable behavior this slice delivers (using `docs/glossary.md
 
 ## Definition of done
 - [ ] Automated behavioral tests cover acceptance criteria at the agreed testing seam
+- [ ] *(For `area:ui` tickets)* Live Playwright check passes desktop (`1280x800`) and mobile (`375x812`) rendering, zero horizontal overflow, and prototype layout parity with screenshots
 - [ ] Typecheck, lint, and build pass with zero regressions
 ```
 
@@ -141,4 +142,4 @@ End-to-end user-observable behavior this slice delivers (using `docs/glossary.md
 ## Handoff & Frontier Execution
 Delete the temporary manifest file and report:
 1. GitHub Project v2 board URL and published sub-issues grouped under each Parent Spec Issue.
-2. The **Immediate Execution Frontier** (all `Ready` tickets with zero open blockers that `opencode-orchestrator` or subagents can execute immediately—in parallel `--worktree` waves when touching disjoint file sets).
+2. The **Immediate Execution Frontier** (all `Ready` tickets with zero open blockers, ready to run via `/execute-spec #<spec>`).

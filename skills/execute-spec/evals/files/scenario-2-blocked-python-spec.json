@@ -1,0 +1,38 @@
+{
+  "repo": "acme/billing-api",
+  "language": "Python 3.13 (FastAPI + pytest)",
+  "defaultBranch": "main",
+  "projectBoard": {
+    "title": "Billing v2 Roadmap",
+    "columns": ["Backlog", "Ready", "In Progress", "In Review", "Done"]
+  },
+  "spec": {
+    "number": 52,
+    "title": "Spec: Invoice PDF Generation & Webhook Delivery",
+    "state": "OPEN",
+    "projectStatus": "Backlog",
+    "blockedBy": [
+      {
+        "number": 51,
+        "title": "Spec: Core Tenant Schema, Auth & Invoice Ledger",
+        "state": "OPEN"
+      }
+    ]
+  },
+  "subIssues": [
+    {
+      "number": 55,
+      "title": "Render PDF invoices from finalized ledger rows",
+      "state": "OPEN",
+      "projectStatus": "Backlog",
+      "blockedBy": [{ "number": 51, "state": "OPEN" }]
+    },
+    {
+      "number": 56,
+      "title": "Deliver signed invoice.paid webhooks with retry queue",
+      "state": "OPEN",
+      "projectStatus": "Backlog",
+      "blockedBy": [{ "number": 55, "state": "OPEN" }]
+    }
+  ]
+}

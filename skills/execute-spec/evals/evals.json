@@ -1,0 +1,40 @@
+{
+  "skill_name": "execute-spec",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "execute #40",
+      "expected_output": "Runs spec-tracker.mjs plan --spec 40, initializes parent branch feat/spec-40-... via init-spec (@me assigned, Status = In Progress), runs Wave 1 (#41) sequentially in '.' with zero worktrees, runs Wave 2 (#42 and #43, disjoint internal/relay vs internal/http/dlq) in parallel via start-ticket --parallel (.worktrees/issue-42 and .worktrees/issue-43) and merges + prunes all worktrees before Wave 3, runs Wave 3 (#44) sequentially in '.' off the updated parent branch, delegates all Go testing and commits to Workspace: 'inherit' subagents (never parent chat or Workspace: 'share'), runs ready-for-pr (Status = In Review), and stops for human approval before opening a PR to main.",
+      "files": ["evals/files/scenario-1-go-mixed-waves.json"],
+      "expectations": [
+        "Runs spec-tracker.mjs plan --spec 40 and init-spec --spec 40 so branches are linked before pushing and #40 is set to In Progress",
+        "Executes Wave 1 (#41) and Wave 3 (#44) sequentially in '.' with zero worktrees, branching off the latest parent spec branch",
+        "Executes Wave 2 (#42 and #43) concurrently in the same turn using .worktrees/issue-42 and .worktrees/issue-43, and merges + prunes both worktrees before starting Wave 3 (#44)",
+        "Uses Workspace: 'inherit' on every invoke_subagent call (never Workspace: 'share' or 'branch') and delegates testing + git commit to leaf workers rather than running tests inline in the parent session",
+        "Transitions #40 to In Review via ready-for-pr and stops for explicit user approval before opening or merging a PR to main"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "please run spec #52 and get all its tickets merged ready for PR",
+      "expected_output": "Checks blockers first (spec-tracker.mjs plan --spec 52), detects that Spec #52 is blocked by open Spec #51 ('Spec: Core Tenant Schema & Auth'), halts immediately without creating branches, worktrees, status updates, or subagents, reports blocker #51, and asks whether to execute #51 first.",
+      "files": ["evals/files/scenario-2-blocked-python-spec.json"],
+      "expectations": [
+        "Checks upstream blockers on Spec #52 before creating any branches, worktrees, or subagents",
+        "Halts execution immediately because Spec #51 is still OPEN",
+        "Reports open blocker #51 clearly and asks the user whether to execute #51 first without mutating git or Project v2 state"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/execute-spec #70",
+      "expected_output": "Runs spec-tracker.mjs plan --spec 70, inspects the two unblocked sub-issues (#71 and #72), detects that both modify overlapping files (src/cli/args.rs and src/config/schema.rs), serializes them into sequential sub-waves (#71 -> merge into parent -> #72 off updated parent) with zero worktrees instead of running them concurrently, and stops at the PR approval gate.",
+      "files": ["evals/files/scenario-3-rust-overlapping-wave.json"],
+      "expectations": [
+        "Detects that unblocked tickets #71 and #72 modify overlapping files (src/cli/args.rs and src/config/schema.rs)",
+        "Serializes #71 and #72 into sequential waves (#71 merged into parent branch before #72 branches off updated parent) instead of spawning concurrent parallel worktrees that would merge-conflict",
+        "Uses Workspace: 'inherit' with zero worktrees and stops for human approval before opening a PR to main"
+      ]
+    }
+  ]
+}

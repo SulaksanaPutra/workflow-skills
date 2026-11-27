@@ -22,7 +22,9 @@ Running `/ui-contract` **before `/to-spec`** keeps `docs/ui-contract.md` a pure,
 
 ### 1. Audit Visual Sources & Resolve Contradictions
 Inspect all visual artifacts in the repository (e.g., `.stitch/`, `design/`, `mockups/`, `DESIGN.md`, HTML/CSS prototypes, screenshots) alongside `docs/glossary.md`, `docs/domain-model.md`, and `docs/adr/`.
+- **Spatial Placement vs. Semantic Precedence:** Visual prototypes/mockups govern **spatial placement** (e.g., whether an indicator lives in a global Top Bar vs. a page-level header, or which controls appear on which route). Domain docs and ADRs govern **data semantics, calculations, and state transitions**. `DESIGN.md` governs foundational tokens (colors, typography, radii).
 - Verify whether `DESIGN.md` and screen prototypes agree. If colors, typography, theme polarity, or navigation chrome conflict, state explicitly which source governs design tokens vs. screen layout.
+- Cross-check every proposed App Shell item against **every** screen mockup: never promote a widget that only appears in specific page headers (e.g., a sync indicator on 2 of 4 pages) into the global Top Bar unless the mockups place it there across all routes.
 - Separate **real product controls** from **prototype chrome** (hardcoded demo badges, decorative links, simulated rails) so downstream specs and workers know exactly what is wired, simulated, or omitted.
 
 ### 2. Define the Shared UI Primitive Inventory

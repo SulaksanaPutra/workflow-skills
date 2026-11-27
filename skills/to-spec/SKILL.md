@@ -30,9 +30,9 @@ A Spec Issue is a **frozen, per-batch decision record** published directly on Gi
 Evaluate the scope being planned:
 - **Single capability / focused delta** (naturally 3–8 vertical-slice tickets): Plan **1 Spec Issue**.
 - **Multi-capability batch / greenfield MVP** (would exceed ~8 tickets): Decompose into an ordered **Spec Map** of **N Capability Specs** under a shared **GitHub Milestone**:
-  1. **Foundation Spec** (when bootstrapping): Shared UI primitive inventory, responsive App Shell frame, core schema/migrations, auth/seed baseline.
+  1. **Foundation Spec** (when bootstrapping): Shared UI primitive inventory, responsive App Shell frame, core schema/migrations, auth/seed baseline, and (for web UI repos) the **Playwright E2E + desktop/mobile screenshot harness** with test auth/seed helpers so every subsequent UI spec can verify live rendering from day 1.
   2. **Core Capability Specs** (1 per cohesive workflow/domain capability): Ordered by genuine dependency edges.
-  3. **Cross-Cutting Preferences / Exports / Verification Spec** (when applicable): Global settings wiring across consumers, data exports, and end-to-end desktop/mobile verification if not absorbed cleanly into capability specs.
+  3. **Cross-Cutting Preferences / Exports / Verification Spec** (when applicable): Global settings wiring across consumers, data exports, and full cross-spec regression E2E if not absorbed cleanly into capability specs.
 - **Complete `ui-contract` Coverage:** When `docs/ui-contract.md` exists, assign every `Wired` shell element, canonical shared modal, and in-scope screen section to a specific spec in the Spec Map so nothing is orphaned or built twice.
 
 ### 3. Propose Spec Map & Testing Seams (Single Approval Gate)
