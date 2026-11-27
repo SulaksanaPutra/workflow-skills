@@ -65,12 +65,16 @@ For each wave in order:
 ### 4. Combined Verification, Visual Contact Sheet & PR Gate
 
 1. Run a final verification pass on `<parent-branch>` (`Workspace: "inherit"`) confirming the integrated spec builds and passes unit + Playwright E2E checks cleanly.
-2. Verify zero leftover worktrees and transition `#<spec>` to **`In Review`**:
+2. **Run Deterministic Documentation Tools (ERD, API spec, module-map):**
+   - Check `docs/adr/` and the repository's scripts/configs for the project's deterministic **ERD**, **API spec**, and **module-map** generation tools.
+   - **If configured:** Run each tool's deterministic command on `<parent-branch>` and commit any regenerated artifacts on `<parent-branch>` before `ready-for-pr`.
+   - **If any tool is missing or not installed yet:** Ask the user whether to **install/set up** the missing tool(s) now (following the recorded ADR if present, or recommending stack-appropriate options) or **skip** for this spec. Never silently ignore missing tools.
+3. Verify zero leftover worktrees and transition `#<spec>` to **`In Review`**:
    ```bash
    node "<skill-dir>/scripts/spec-tracker.mjs" ready-for-pr --spec <spec-number> --parent-branch <parent-branch>
    ```
-3. **Stop for Human Approval:** Present a concise summary table of completed sub-issues **plus a Visual Contact Sheet** (linking/embedding the captured desktop & mobile screenshots alongside prototype references) and ask for approval before opening a PR to `<base-branch>`.
-4. **After Approval:**
+4. **Stop for Human Approval:** Present a concise summary table of completed sub-issues **plus a Visual Contact Sheet** (linking/embedding the captured desktop & mobile screenshots alongside prototype references) and ask for approval before opening a PR to `<base-branch>`.
+5. **After Approval:**
    - If UI screenshots were captured in `.verification/screenshots/`, publish them to an isolated asset branch (e.g., `pr-assets/spec-<spec-number>`) from a temp directory so `main` stays free of verification binaries, and embed the **Visual Contact Sheet** table (Prototype vs. Desktop vs. Mobile) in the PR body. If E2E video recordings are produced (e.g., `.webm`), optionally convert key journeys to lightweight animated `.webp`/`.gif` clips on the same asset branch and embed an **E2E Demo** section in the PR body.
    - Open the PR via `gh pr create --base <base-branch> --head <parent-branch>` referencing `Closes #<spec>` and `Closes #<sub-issue>` for each sub-issue (including the Visual Contact Sheet when applicable).
    - Only merge the PR (`gh pr merge <pr> --merge`), set `#<spec>` to **`Done`** (`spec-tracker.mjs set-status --issue <spec-number> --status "Done"`), and fast-forward local `<base-branch>` if the user explicitly asks to merge it.

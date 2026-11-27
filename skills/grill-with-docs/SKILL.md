@@ -20,6 +20,7 @@ This skill produces **permanent, whole-product repository docs** (`docs/glossary
 Before asking the user anything:
 - Read existing `docs/glossary.md`, `docs/domain-model.md`, `docs/adr/`, and `docs/ui-contract.md` if present so you build incrementally on prior decisions instead of re-asking settled questions.
 - Inspect the codebase structure and every design or prototype artifact provided (e.g., `.stitch/`, `design/`, `mockups/`, Figma exports, HTML prototypes, screenshots, `DESIGN.md`).
+- Check whether deterministic **ERD**, **API spec**, and **module-map** tools are already implemented/configured in the repository (e.g., package/build scripts, tool configs, or an existing ADR) so you only raise missing ones during the interview.
 
 ### 2. Apply the Visual Prototype Guardrail
 Whenever visual prototypes, screenshots, HTML mockups, or `DESIGN.md` exist:
@@ -32,6 +33,7 @@ Walk down the decision tree systematically rather than dumping every question at
 - Ask **3–5 high-leverage questions per round**, grouped by dependency so early answers prune downstream branches.
 - Challenge ambiguous assumptions and surface concrete edge cases (empty/boundary states, deletion vs. archiving, idempotency, permission boundaries, cross-screen state semantics).
 - Offer a brief recommended option on technical tradeoffs when one choice clearly fits the existing stack or prototype better, while leaving product intent to the user.
+- **Deterministic Documentation Tooling (only if not yet implemented):** If any of **ERD**, **API spec**, or **module-map** generation lacks a deterministic tool in the repository, ask the user to choose the deterministic tool for each missing category (recommending options that fit the project's stack—such as schema-driven ERD generators, code/schema-first OpenAPI or typed contract generators, and static dependency/module graph tools). Clarify that **initializing the chosen tools is part of the first spec** (not performed during `/grill-with-docs`) and that **running them happens deterministically after each `/execute-spec` completes**. Skip any category that is already implemented.
 - Continue rounds until core entities, state transitions, invariants, and scope boundaries have zero unresolved ambiguity.
 
 ### 4. Write & Incrementally Update Living Repository Docs
@@ -49,6 +51,7 @@ As decisions lock in (either progressively across rounds or immediately once cor
 3. **`docs/adr/NNNN-<slug>.md` — Architectural Decision Records**
    - Number sequentially (`0001-...`, `0002-...`).
    - Include `Status` (`Accepted` or `Superseded by ADR-NNNN`), `Date`, `Context`, `Decision`, and `Consequences`.
+   - When deterministic **ERD**, **API spec**, or **module-map** tools are chosen during the interview, record the selected tools, commands, and output locations in an ADR—noting that tool setup/initiation is part of the first spec and deterministic execution runs after each `/execute-spec`.
    - When a later batch changes an earlier architectural choice, write a new ADR and update the prior ADR's status to `Superseded by ADR-NNNN` rather than leaving contradictory open questions in old files.
 
 ### Artifact Hygiene Rules
